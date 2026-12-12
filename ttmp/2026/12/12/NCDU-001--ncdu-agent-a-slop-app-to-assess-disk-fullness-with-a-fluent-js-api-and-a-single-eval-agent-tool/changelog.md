@@ -21,3 +21,13 @@ Added intern guide 02 (workbench layout, tile/UI DSL, agent-generated tiles and 
 
 - /home/manuel/code/wesen/2026-12-13--ncdu-agent/ttmp/2026/12/12/NCDU-001--ncdu-agent-a-slop-app-to-assess-disk-fullness-with-a-fluent-js-api-and-a-single-eval-agent-tool/design-doc/02-intern-guide-the-workbench-layout-tiles-and-generative-ui.md — UI, layout and generative-UI guide
 - /home/manuel/code/wesen/2026-12-13--ncdu-agent/ttmp/2026/12/12/NCDU-001--ncdu-agent-a-slop-app-to-assess-disk-fullness-with-a-fluent-js-api-and-a-single-eval-agent-tool/reference/02-tile-ui-dsl-reference.md — Tile spec and block-kind reference
+
+## 2026-12-12
+
+Implemented ncdu-app and verified it on a live slop server: fake provider + index, query API with cache, actor actions, dock UI, tile renderer, eval worker sandbox, inline chat cards, tile creation from eval. Recorded five implementation findings in guide 02 §14 (document paths, guest {self}, user.me(), explain on cache hit, count() formatting) and fixed verdict semantics (absent magic is not broken for non-containers).
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-12-13--ncdu-agent/ncdu-app/actor.js — the server half — scan, queries, verify, tiles, plans
+- /home/manuel/code/wesen/2026-12-13--ncdu-agent/ncdu-app/ui/eval-worker.js — the eval sandbox
+- /home/manuel/code/wesen/2026-12-13--ncdu-agent/ncdu-app/ui/tile.js — the spec renderer

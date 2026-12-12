@@ -182,10 +182,17 @@ function check(entry, anomaly, ids) {
     return null;
   })();
 
+  // A container has to identify itself; anything else (a disk image, a blob) may
+  // legitimately have no magic. "Absent" is not "broken" for a non-container extension.
+  const CONTAINERS = ['png', 'jpg', 'jpeg', 'gif', 'mp4', 'mkv', 'mov', 'webm', 'zip', 'gz', 'pdf', 'sqlite', 'iso'];
   if (want.indexOf('magic') >= 0) {
-    const extOk = !detected || !extOf[detected] || entry.ext === extOf[detected] || (detected === 'jpeg' && entry.ext === 'jpeg');
-    out.push({ id: 'magic', ok: !!detected, kind: detected, extOk: extOk, bytesRead: 64,
-      reason: !detected ? 'no known magic' : extOk ? 'ok' : 'extension says .' + entry.ext + ', bytes say ' + detected });
+    const expects = CONTAINERS.indexOf(entry.ext) >= 0;
+    const extOk = !detected || !extOf[detected] || entry.ext === extOf[detected] || (detected === 'jpeg' && entry.ext === 'jpg');
+    const ok = detected ? extOk : !expects;
+    out.push({ id: 'magic', ok: ok, kind: detected, extOk: extOk, expects: expects, bytesRead: 64,
+      reason: detected
+        ? (extOk ? 'ok' : 'extension says .' + entry.ext + ', bytes say ' + detected)
+        : (expects ? 'expected a ' + entry.ext + ' header, found none' : 'not a container format: no magic is normal') });
   }
   if (want.indexOf('truncated') >= 0) {
     const t = anomaly && anomaly.patch && (anomaly.patch.truncated || anomaly.patch.badTrailer || anomaly.patch.noEof);

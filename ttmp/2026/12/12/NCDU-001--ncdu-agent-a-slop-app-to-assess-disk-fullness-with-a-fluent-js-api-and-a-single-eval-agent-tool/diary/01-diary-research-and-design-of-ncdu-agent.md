@@ -879,3 +879,80 @@ generated tiles, inline cards.
 - Mount used for verification: `https://apps.slop.yolo.scapegoat.dev/ncdu` (store
   `ncdu1` running `ncdudata`), guest granted `view` + `interact`.
 - Screenshot kept at `ncdu-app/docs/screenshots/01-workbench.png`.
+
+---
+
+## Step 12: Final verification pass — the UI walks, the verdicts make sense
+
+After the browser worked, I did a pass over the things a person actually does: click a
+row, verify a file, read a generated tile. Two more bugs fell out, and one of them was a
+correctness problem rather than a crash.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 8.
+**Assistant interpretation:** Do not stop at "it renders": exercise the paths the guide
+promises and fix what they expose.
+
+**Commit (code):** see the commit that follows this step.
+
+### What I did
+- Fixed `host` in `ui/main.js`: it exposed `path`/`selection` as **copies** taken at boot,
+  so every view saw `undefined` after a selection. They are getters over `N.ui.state` now.
+- Tightened the `magic` check in `actor.js`: a *non-container* file with no magic is
+  normal, not broken. Only an extension that promises a container (`png jpg jpeg gif mp4
+  mkv mov webm zip gz pdf sqlite iso`) has to identify itself, and a detected magic that
+  contradicts the extension is always a finding.
+- Re-verified in the browser and with `slop call`, and captured two screenshots.
+
+### Why
+- "This 40 GB file is broken" was being said about a sparse disk image, which would make
+  the agent's most useful sentence untrustworthy.
+
+### What worked (evidence)
+- `slop call ncdu1 file.verify` on the declared anomalies:
+  `mod-000.js -> broken | magic: extension says .js, bytes say zip`,
+  `archive-000.zip -> broken | truncated: container ends early`,
+  `dump-000.gz -> broken | truncated: bad trailer`,
+  `paper-000.pdf -> broken | truncated: no %%EOF`,
+  `image-000.iso -> suspicious | magic: expected a iso header, found none; empty: zero bytes`,
+  `disk-000.img -> ok | clean`,
+  `clip-000.mp4 -> broken | truncated: container ends early`.
+- In the browser: clicking `clip-000.mp4` in Files opens Inspector with its first bytes,
+  and `verify` answers `verdict: broken — magic ok (64 B), truncated container ends
+  early (128 B), empty ok`.
+- `node --test 'test/*.test.js'` → 64 pass, 0 fail.
+- Screenshots: `ncdu-app/docs/screenshots/01-workbench.png`,
+  `02-inspector-verdict.png`.
+
+### What didn't work
+- The first browser pass "verified" `/home/manuel/Downloads/disk-000.img` as broken (the
+  bug above), and the first Inspector attempt showed "Nothing selected" because my
+  Playwright click ran while the Inspector tab was active and `.files-table` was not in
+  the DOM. The test had to activate the Files tab first — a reminder that the dock only
+  renders the *active* view.
+
+### What I learned
+- Verdict semantics are a product decision, not a detail: `broken` must mean "this is
+  wrong", not "I could not classify it". `unknown` exists for that.
+
+### What was tricky to build
+- Nothing structural. The two bugs were a state copy and a predicate that conflated
+  "absent" with "bad".
+
+### What warrants a second pair of eyes
+- `verify` currently reads 192 bytes per file from the fake provider. The cost numbers in
+  `bytesRead` are honest for the fake and must be re-derived for a real provider.
+- `file.verify` accepts up to 500 paths per call and writes a findings row per check;
+  check the write volume before pointing it at a 100k-file selection.
+
+### What should be done in the future
+- Add the duplicate two-pass (size → hash) with the same cost discipline.
+- Make `plan.apply` move bytes once a writable provider exists.
+
+### Code review instructions
+- `cd ncdu-app && node --test 'test/*.test.js'`; then in a browser: Files → click a row →
+  verify; `Verify anomalies` in Checks; `/eval return await files().bigger("1GB").top(3).run()`.
+
+### Technical details
+- Container extensions that must identify themselves: png, jpg, jpeg, gif, mp4, mkv, mov,
+  webm, zip, gz, pdf, sqlite, iso.

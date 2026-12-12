@@ -69,7 +69,10 @@
     if (view === 'inspector' || view === 'files') { draw(); }   // re-render with the new selection
   }
 
+  // views read host.path / host.selection: those must be live, not copies taken at boot
   var host = {
+    get path() { return state.path; },
+    get selection() { return state.selection; },
     go: function (p) { state.path = p; open('nav', p); },
     select: function (p) { state.selection = p; open('inspector', p); },
     ask: function (text) { ask(text); },

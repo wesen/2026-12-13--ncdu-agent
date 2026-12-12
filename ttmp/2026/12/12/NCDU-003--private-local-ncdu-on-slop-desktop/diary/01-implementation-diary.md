@@ -191,3 +191,9 @@ Review scanner.step against pkg/actor/modules.go timeModule and pkg/actor/manage
 ### Technical details
 
 Both runs rejected anonymous callers and executable query IR, restored the result after restart, then refused a scan after withdrawal.
+
+## Final integration checkpoint
+
+At e8a9eed, the scanner uses one durable start alarm and real I/O continuations. I tightened the DOM check by replacing synthetic rows with a replay of the actual actor response and by staging a real filename containing markup. The third run of python3 -u private-app/smoke.py completed successfully. It observed the complete result after 0.82 seconds, including CLI polling. The DOM showed both independently calculated totals, literal text and partial coverage. The HTTP checks repeated successfully and cleanup retired the test profile. The earlier manual temporary tree was removed separately.
+
+The guide now includes deployment, the scheduling change and owner instructions. The original upload is preserved. The implementation edition returned OK: uploaded NCDU-003 Private Linux Disk Workbench Implementation Edition.pdf -> /ai/2026/12/12/NCDU-003.

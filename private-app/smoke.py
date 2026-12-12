@@ -38,7 +38,6 @@ def expected(tree):
 
 def verify(tree):
     run(['python3', 'check-login.py'], check=True)
-    run(['node', 'check-ui.cjs'], check=True, timeout=10)
     cli('call', 'ncdu1', 'scan.status', '{}', '--as', 'anonymous', denied='not_found')
     assert call('scan.start')['state'] == 'running'
     begin = time.monotonic()
@@ -58,7 +57,10 @@ def verify(tree):
                      'of': {'op':op,'path':'/demo'}}}} for op in ('dirs','tree')]
     dirs, files = call('q.runMany', {'binds': binds})['results']
     assert {d['name'] for d in dirs['rows']} == {'one','denied'}
-    assert {f['name'] for f in files['rows']} == {'pipe','link','z'}
+    assert {f['name'] for f in files['rows']} == {'pipe','link','z','<img src=x onerror=alert(1)>'}
+    size, allocation = expected(tree)
+    replay = dict(status=result, results=[dirs,files], expected=dict(bytes=size,alloc=allocation))
+    run(['node', 'check-ui.cjs'], input=json.dumps(replay), text=True, check=True, timeout=10)
     call('q.runMany', {'binds':[{'ir':{'op':'whereJs','of':{'op':'files'},'src':'()=>true'}}]},
          denied='only declarative queries')
     run(['./run.sh', 'stop'], check=True)
@@ -79,8 +81,9 @@ with TemporaryDirectory(prefix='ncdu-private-') as tmp:
     with (tree/'one/two/sparse').open('wb') as f:
         f.truncate(65536)
     # Cross both a directory page and the 200-row accounting batch.
-    for i in range(201):
+    for i in range(200):
         (tree/'one'/str(i)).touch()
+    (tree/'<img src=x onerror=alert(1)>').touch()
     (tree/'denied').mkdir(mode=0)
     (Path(tmp)/'outside').write_text('outside the scan')
     (tree/'link').symlink_to(Path(tmp))

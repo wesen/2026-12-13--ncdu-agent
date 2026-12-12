@@ -10,41 +10,14 @@ const dom = new JSDOM(html, {
 const w = dom.window;
 const doc = w.document;
 const hostile = '<img src=x onerror=alert(1)>';
-const status = {
-  root: '/demo',
-  gen: 1,
-  current: 1,
-  available: true,
-  state: 'complete',
-  walked: 2,
-  totals: { bytes: 8192, alloc: 4096, nfiles: 1, scanned: 2 },
-};
+const { status, results, expected } = JSON.parse(fs.readFileSync(0, 'utf8'));
 w.claude = {
   use: async () => ({
     call: async (action, args) => {
       if (action === 'scan.status') return status;
       assert.equal(action, 'q.runMany');
       assert.equal(args.binds[0].ir.of.value, '/demo');
-      return {
-        results: [
-          {
-            gen: 1,
-            rows: [{ name: 'x', path: '/demo/x', size: 8192, alloc: 4096 }],
-          },
-          {
-            gen: 1,
-            rows: [
-              {
-                kind: 'file',
-                name: hostile,
-                path: '/demo/' + hostile,
-                size: 8192,
-                alloc: 4096,
-              },
-            ],
-          },
-        ],
-      };
+      return { results };
     },
   }),
 };
@@ -52,9 +25,9 @@ w.fetch = () => {
   throw new Error('unexpected fetch');
 };
 for (const file of [
-  '../ncdu-app/lib/fmt.js',
-  '../ncdu-app/ui/treemap.js',
-  'dist/main.js',
+  'state/bundle/lib/fmt.js',
+  'state/bundle/ui/treemap.js',
+  'state/bundle/main.js',
 ])
   w.eval(fs.readFileSync(file, 'utf8'));
 function until(predicate) {
@@ -72,6 +45,18 @@ function until(predicate) {
 process.exitCode = 1; // An unfinished DOM assertion must never pass silently.
 (async () => {
   await until(() => doc.querySelector('svg rect'));
+  assert.ok(
+    doc
+      .querySelector('.metrics')
+      .textContent.includes(
+        w.NCDU.fmt.bytes(expected.bytes) + ' unique length',
+      ),
+  );
+  assert.ok(
+    doc
+      .querySelector('.metrics')
+      .textContent.includes(w.NCDU.fmt.bytes(expected.alloc) + ' allocated'),
+  );
   assert.match(doc.body.textContent, /Partial coverage/);
   assert.equal(doc.querySelector('img'), null);
   const file = [...doc.querySelectorAll('button')].find(

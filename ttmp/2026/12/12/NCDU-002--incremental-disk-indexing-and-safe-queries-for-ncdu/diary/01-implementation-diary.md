@@ -80,3 +80,9 @@ Run node ncdu-app/test/disk.test.js and pnpm --dir private-app build. Review sca
 ### Technical details
 
 The UI tracks generation in the RTK Query key. Queries bypass q_results, validate the full chain and reject any remaining JS operation. The actor uses the existing 5000-row and 16-bind limits.
+
+## Validation and publication checkpoint
+
+448ddca · All seven Node test files and pnpm --dir private-app build passed. The 401-directory fixture exceeds two accounting batches. The authority and live alarm tests belong to NCDU-003.
+
+Vault report prepared in Projects/2026/12/12/PROJECT REPORT - NCDU-002 - Publishing a disk index one actor turn at a time.md.

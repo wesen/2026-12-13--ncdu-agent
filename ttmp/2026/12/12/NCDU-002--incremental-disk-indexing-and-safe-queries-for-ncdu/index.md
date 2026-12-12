@@ -1,7 +1,7 @@
 ---
 Title: Incremental disk indexing and safe queries for ncdu
 Ticket: NCDU-002
-Status: active
+Status: complete
 Topics:
     - disk-usage
     - filesystem
@@ -20,7 +20,7 @@ RelatedFiles:
       Note: Provider selection
 ExternalSources: []
 Summary: Build a resumable, private metadata index and expose it through the existing workbench.
-LastUpdated: 2026-12-12T18:14:59.59678496-05:00
+LastUpdated: 2026-12-12T18:30:38.361704937-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

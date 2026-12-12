@@ -531,5 +531,9 @@ bookkeeping if any file changes afterwards).
   reference.
 
 ### Technical details
+- Commit `c68e7fa` — "NCDU-001: layout/tiles/generative-UI guide, tile DSL reference,
+  provenance" (predecessor checkpoint `684d691` for guide 01 + reference 01).
 - Delivery: `remarquee upload bundle` of guide 02 + reference 02 to
-  `/ai/2026/12/12/ncdu-agent`.
+  `/ai/2026/12/12/ncdu-agent`, result `OK: uploaded ncdu-agent guide 02 - layout, tiles,
+  generative UI (NCDU-001).pdf -> /ai/2026/12/12/ncdu-agent` (cloud delivery; physical
+  device sync not verified).

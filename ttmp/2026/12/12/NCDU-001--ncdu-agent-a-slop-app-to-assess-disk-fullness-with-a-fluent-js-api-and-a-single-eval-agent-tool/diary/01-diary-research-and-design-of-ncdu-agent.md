@@ -774,3 +774,108 @@ them only paints.
 ### Technical details
 - Layout doc shape: `{ v: 1, root, parked: [viewRef], at }`.
 - Spec caps: 8 blocks, 12 columns, 2,000 table rows, 200 inline rows, 4 KB prose.
+
+---
+
+## Step 11: Implement P5.5–P7 — the actor, the tile renderer, the eval sandbox, inline cards
+
+The integration step: everything above the index. It also became the step where three
+design claims met a real slop server and lost.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 8.
+**Assistant interpretation:** Make the app actually run: actor actions, UI, agent eval,
+generated tiles, inline cards.
+
+**Commit (code):** `f1f99b1` — "ncdu-app: the actor, the UI and a live deployment".
+
+### What I did
+- `actor.js` — `use('sql'|'db'|'alarm')`; `setup()` seeds generation 1 from the fixture
+  (1,094 files, 117 GB) inside the activation transaction; `scan.start` marks a running
+  generation and schedules `alarm.at(now+1,'scan.step')`; `scanStep` writes and completes it;
+  `q.run`/`q.explain`/`q.runMany` (batched, per-bind errors, 3.5 s budget);
+  `file.read` (synthesised bytes with real magic headers) and `file.verify` (magic,
+  truncated, empty → verdict + findings rows); `tile.create/update/list/get/delete`
+  (server-side spec validation, idempotent by owner+title); `plan.create/plan.apply`
+  (expect-drift check); `q.save`/`q.list`.
+- `ui/` — `h.js` (25-line hyperscript), `bridge.js` (claude.use once, `call()`, the
+  components env, tiles/layout/views loading), `tile.js` (bind collection → one
+  `q.runMany` → 16 block renderers), `treemap.js` (squarified, hand-rolled),
+  `views.js` (Navigator, Files with a slider, Inspector, Checks, Queries, Docs),
+  `agent.js` (chat, streaming markdown, inline card hydration, `/eval` box),
+  `eval-worker.js` (Web Worker: no DOM, no claude, an RPC bridge to the page, `vars()`),
+  `layout.js` (dock painting, tab drag, gutter resize), `main.js` (registry, `ncdu:`
+  dispatch, header), `styles.css`.
+
+### Why
+- The 5 s turn limit made the scan an alarm-driven step even for the fake provider: the
+  same shape the real provider will need.
+- `q.runMany` exists because a six-block tile must be one round trip, not six turns.
+- The eval sandbox is a Worker so the agent's code cannot touch the page's closures; it
+  reaches data only through RPC to `q.run`.
+
+### What worked (evidence)
+- `slop app status ncdudata` → `broken: ""`; `slop app logs` → "seeded generation 1 1094
+  files 117023115065.6 bytes".
+- `slop call ncdu1 q.run …` twice → second answer `cached: True`.
+- `slop call ncdu1 file.verify '{"paths":[…clip-000.mp4…]}'` → `verdict: broken`,
+  `truncated: container ends early`, 192 bytes read.
+- `slop call ncdu1 tile.create` twice with the same title → `updated: true`, same id.
+- In the browser (guest): `window.claude` in the sandbox frame, eval box returned 17 rows
+  for `files().bigger("1GB")` in 265 ms; `ui.tile(...)` docked a "▤ Verdicts" tab with
+  stats (17 / 92.4 GB) and bars (iso 41.1, img 40.0, mp4 12.2 GB); a re-render after
+  reload kept the tab (layout from localStorage).
+
+### What didn't work
+- `ui/layout/<id>`: `invalid_argument: … has 3 segments: a document path has an even
+  number`. Then `ui/layouts/{self}/main`: `{self} must be the last segment`. Fix:
+  `layout/{self}` (2 segments, `{self}` last). Guide 02 §14.1.
+- Guest layout write: `this viewer cannot write "layout/vis_…"`. `{self}` is for signed-in
+  people. Fix: keep the document for members, fall back to `localStorage` for guests, one
+  toast. §14.2.
+- `slop.visitor()` returned `{}`; the id comes from `user.me()`. §14.3.
+- `saveLayout(root, parked)` shadowed the module's `window` alias, so
+  `root.localStorage.setItem` threw and the fallback silently did nothing. Renamed the
+  parameter. (A shadowing bug caused by naming a layout tree `root` — worth remembering.)
+- Cache hits returned no `explain`, so `r.explain.matched` threw
+  `Cannot read properties of null (reading 'matched')` on the second view of Navigator.
+  The actor now recomputes `explain` on a hit. §14.4.
+- The `stats` block was handed its first item's bind instead of the whole bind map, so
+  every stat rendered `0 B`. §14.4 (plus: `count()` must not default to `bytes`).
+- A patch value of `2.4 * 1024**3` produced a float size (2576980377.6). Sizes are
+  integers now (`Math.round` on patched sizes).
+
+### What I learned
+- slop's document-path rules are two constraints, not one, and they meet exactly at
+  `<collection>/{self}`. That is the single most reusable fact of this step.
+- The 16 k tool-result cap is generous compared with what a UI wants: the eval box already
+  truncates at 9 k, and `top(n)` is what keeps answers readable.
+
+### What was tricky to build
+- The eval worker needs the components runtime, which needs `env.exec`, which needs
+  `claude` — which only exists on the page. The RPC (`{type:'call'}` / `{type:'reply'}`)
+  is the seam, exactly as `apps/bench/sandbox.js` does it.
+
+### What warrants a second pair of eyes
+- `plan.apply` writes `mutations` rows but does not delete or move any bytes (the fake
+  provider has no bytes to move). The audit trail and the drift check are real; the
+  effect is not. This must not be mistaken for a working trash.
+- The eval worker has no CPU/memory limit of its own; a runaway `while(true)` blocks the
+  worker (the page recovers by timing out at 60 s and dropping the promise, but the worker
+  stays busy).
+
+### What should be done in the future
+- Replace the hand-rolled squarify with the reference's simpler "slice and dice" fallback
+  when cells get tiny; today deep rows show as 1–2 px slivers.
+- Add the fuzz test for `dock` operations (still open from Step 10).
+
+### Code review instructions
+- `cd ncdu-app && node --test 'test/*.test.js'` (64 pass).
+- Then read `actor.js` actions in order (scan → q.run → q.runMany → verify → tile.* →
+  plan.*); each returns the shape `ui/tile.js` expects.
+- In the browser: open the mount, `/eval return await files().bigger("1GB").run()`.
+
+### Technical details
+- Mount used for verification: `https://apps.slop.yolo.scapegoat.dev/ncdu` (store
+  `ncdu1` running `ncdudata`), guest granted `view` + `interact`.
+- Screenshot kept at `ncdu-app/docs/screenshots/01-workbench.png`.

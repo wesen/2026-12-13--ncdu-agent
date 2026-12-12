@@ -66,8 +66,10 @@ View refs:
 | static | `nav`, `tree`, `files`, `inspector`, `agent`, `checks`, `dupes`, `queries`, `docs`, `timeline` | app code |
 | dynamic | `tile:<id>` | document `tiles/<id>` |
 
-Layout document: `ui/layout/<visitorId>`, `{ v, at, root, parked[] }`, read/write rule
-`{self}`.
+Layout document: `layout/<visitorId>`, `{ v, at, root, parked[] }`, read/write rule
+`{self}`. (Not `ui/layout/<id>`: document paths are `<collection>/<doc>` — an even number
+of segments — and a rule's `{self}` must be the last segment. Guests cannot write it; the
+page falls back to localStorage.)
 
 ---
 

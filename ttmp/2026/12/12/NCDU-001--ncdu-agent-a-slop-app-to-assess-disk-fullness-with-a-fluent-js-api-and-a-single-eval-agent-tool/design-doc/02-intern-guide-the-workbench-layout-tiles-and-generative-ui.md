@@ -178,7 +178,7 @@ one content type. We keep it and add `tile`, `stat`, `query` (§8).
 | Reference | ncdu-agent | Why |
 |---|---|---|
 | dock tree `tile`/`split` + `normalize` | **copy** | good grammar, proven, small |
-| layout in `localStorage` | **change**: a document per viewer `ui/layout/<id>` with a `{self}` rule | survives devices; slop gives us the rule; and the agent can read it |
+| layout in `localStorage` | **change**: a document per viewer `layout/<id>` with a `{self}` rule, plus a localStorage fallback | survives devices for signed-in people; see §14.1 for why the path lost its `ui/` prefix |
 | `KNOWN` static list | **change**: `known ∪ saved tile ids` | the set of views is dynamic |
 | `NEAR` adjacency | **copy**, extended per tile | tabs land next to relatives |
 | `LAYOUTS` presets | **copy**, plus one per task | cheap onboarding |
@@ -234,13 +234,19 @@ about its siblings, so a tile can be moved anywhere without re-mounting (keep th
 // app.json
 "capabilities": { "db": { "rules": [
   { "path": "tiles",        "read": "view", "write": "admin" },   // actor writes only
-  { "path": "ui/layout/{self}", "read": "self", "write": "self" },// each person, their own
+  { "path": "layout/{self}", "read": "self", "write": "self" },    // each person, their own
   { "path": "views",        "read": "view", "write": "interact" },// saved queries
 ] } }
 ```
 
-- The page writes `ui/layout/<visitorId>` **directly** (the `{self}` rule), debounced
-  500 ms, on drop/resize/close — never during a drag.
+- The page writes `layout/<visitorId>` **directly** (the `{self}` rule), debounced
+  500 ms, on drop/resize/close — never during a drag. Two constraints from slop decide
+  that path: a document path is `<collection>/<doc>` (an **even** number of segments), and
+  a rule's `{self}` must be the **last** segment. `ui/layout/<id>` is rejected twice over.
+- A **guest** cannot write it (`{self}` is for signed-in people: the write answers
+  `invalid_argument: this viewer cannot write "layout/vis_…"`), so the page falls back to
+  `localStorage` and says so once. Signed in, the document wins and follows the person
+  across devices.
 - The layout document carries a `v` (schema version) and `at`. On load: if `v` is
   unknown, keep the tree but do not normalize destructively; show a "layout from a newer
   version" banner.
@@ -772,7 +778,7 @@ Golden specs to commit: `test/golden/tiles/{big-media,broken-videos,growth,cold}
 | Silent breakage after a schema change | old specs on new code | `v`, per-block validation, error cards that name the fix |
 | Rendering untrusted text | the model writes paths with `<` in them | escape everything; `markdown` block is a sanitized subset, no raw HTML |
 | Six-block tiles slow | round trips + charts | `q.runMany`, aggregation caps, per-block staleness |
-| Two writers of a layout | agent + person | agent returns focus requests; only the person's page writes `ui/layout/{self}` |
+| Two writers of a layout | agent + person | agent returns focus requests; only the person's page writes `layout/{self}` |
 
 ---
 
@@ -820,6 +826,54 @@ slop help capability-slop    pkg/doc/topics/24-capability-slop.md  (actor calls 
 slop help building-apps      pkg/doc/topics/10-building-apps.md    ({self} pattern, caching)
 slop help app-manifest       pkg/doc/topics/11-app-manifest.md     (db rules syntax)
 ```
+
+---
+
+## 14. What building it changed in this design
+
+Three claims in this guide were wrong or incomplete once the app ran against a real slop
+server. Each is recorded here with its evidence, because the next person will hit them.
+
+### 14.1 A per-person document is `layout/{self}`, not `ui/layout/{self}`
+
+Two independent rules combine:
+
+- **document paths have an even number of segments** — `ui/layout/<id>` (3) is rejected with
+  `invalid_argument: … has 3 segments: a document path has an even number`;
+- **a db rule's `{self}` must be the last segment** — `ui/layouts/{self}/main` (4 segments,
+  even) is rejected with `{self} must be the last segment`.
+
+So the only shape that satisfies both is `<collection>/{self}`, and the app uses
+`layout/{self}`. In `app.json`:
+
+```json
+{ "path": "layout/{self}", "read": "self", "write": "self" }
+```
+
+### 14.2 A guest cannot write a `{self}` document
+
+As a guest, `db.doc('layout/vis_…').set({…})` answers
+`invalid_argument: this viewer cannot write "layout/vis_…"` — the rule is satisfied only
+by a signed-in person's own path. The implementation therefore writes the document when it
+can and **falls back to `localStorage`** when it cannot (once, with one toast). A signed-in
+person gets the cross-device layout; a guest gets a per-browser one. Do not "fix" this by
+relaxing the rule to `write: interact`: that would let anyone rewrite anyone's layout.
+
+### 14.3 `slop.visitor()` is not the way to get the id
+
+`(await claude.use('slop')).visitor()` returned `{}` in this runtime. The id, name, guest
+flag and level all come from `(await claude.use('user')).me()`. Use `me()` and cache the
+result for the page's lifetime.
+
+### 14.4 Two smaller ones
+
+- **A cached query still needs `explain`.** The first implementation returned
+  `explain` only on a cache miss, so every UI line that read `r.explain.matched` broke on
+  the second call. On a hit the actor now recomputes `explain` (one `count(*)`) — cheap,
+  and it keeps the "every number has evidence" rule true on cached rows too.
+- **A `count()` stat must not default to `bytes`.** The renderer now picks the default
+  format from the selector (`count()`/`distinct()` → `count`, everything else → `bytes`),
+  otherwise "17 files" renders as "17 B".
 
 ---
 

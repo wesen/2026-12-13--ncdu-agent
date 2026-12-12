@@ -706,3 +706,71 @@ fails loudly and usefully when misused.
 ### Technical details
 - `explain()` returns `{rows, rowsUpper, exact, matched, scanned, bytes, filteredInJs,
   jsOps, plan[], sql}`; a JS predicate sets `exact: false`.
+
+---
+
+## Step 10: Implement P4.5/P5 (part) — the dock grammar and the tile spec validator
+
+Two data structures decide the whole UI: the layout tree and the tile spec. Both are now
+implemented and tested without a browser, which is the point — the browser layer above
+them only paints.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 8.
+**Assistant interpreter / intent:** (see Step 8) Implement the layout and the DSL.
+
+**Commit (code):** the commit that follows this step.
+
+### What I did
+- `lib/dock.js` — `tile`/`split`, `normalize` (dedupe, active fix, empty-tile drop,
+  single-child collapse, same-direction merge, size renormalization), `moveView`,
+  `splitWith`, `closeView`, `activate`, `addView`, `setSizes`, `restore`.
+- `lib/spec.js` — the block registry (16 kinds), `bindKind()`, `parseSelector()`, the
+  full validation table from reference/02 §7, defaults, and a generated `doc()`.
+- `test/dock.test.js` (11 tests), `test/spec.test.js` (11 tests).
+
+### Why
+- The dock is a proven design, but its `normalize` assumed a static view list. With
+  dynamic `tile:<id>` refs, "unknown" is usually "not loaded yet", so normalize keeps the
+  ref in place and reports it as `parked` instead of silently deleting a person's panel.
+- Validation is the contract with the model: every code has a `fix` sentence, so an eval
+  that produces a bad spec learns the correction in one round trip.
+
+### What worked
+- 54/54 tests pass across the suite.
+
+### What didn't work
+- My first dock tests passed the `{root, parked}` wrapper where a tree was expected
+  (`Cannot read properties of undefined (reading 't')`) — a reminder that `normalize`
+  returns a *record*, not a tree.
+- Three tests encoded the wrong expectation: a parked ref keeps its tab (so the tile is
+  not empty and the split does not collapse); `splitWith` flattens into the parent row
+  (so `findNode(t1)` still finds the *copy* of the target tile); `tile:b` was in the
+  KNOWN list, so nothing was parked. Fixed the tests, not the code.
+- `nearest()` refused to suggest `bar` for `barchart` (5 edits away). Added a prefix
+  fallback, which is what a person actually means.
+
+### What I learned
+- A six-line edit-distance suggestion is not enough for block kinds; prefix containment
+  covers the real mistakes (`barchart`, `tablechart`).
+
+### What was tricky to build
+- `normalize` must be idempotent and total: it is called after every drag, every resize,
+  every close, and by the loader. Any throw there loses a layout.
+
+### What warrants a second pair of eyes
+- `splitWith` flattening a same-direction split changes gutter proportions of the original
+  tree (the new split gets 0.5/0.5 of the target's share). It matches the reference, but
+  it is surprising the first time.
+
+### What should be done in the future
+- A `dock.fuzz()` test: random sequences of operations must always end in a normalized
+  tree with every view exactly once.
+
+### Code review instructions
+- `node --test test/dock.test.js test/spec.test.js`; compare `lib/spec.js` codes against
+  `reference/02-tile-ui-dsl-reference.md` §7 one by one.
+
+### Technical details
+- Layout doc shape: `{ v: 1, root, parked: [viewRef], at }`.
+- Spec caps: 8 blocks, 12 columns, 2,000 table rows, 200 inline rows, 4 KB prose.

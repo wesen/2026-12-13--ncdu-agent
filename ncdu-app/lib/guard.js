@@ -24,11 +24,21 @@
   // the closest legal name, by edit distance, or null
   function nearest(word, names) {
     var best = null, bestD = 3;
+    word = String(word);
     (names || []).forEach(function (n) {
       var d = editDistance(word, n);
       if (d < bestD) { bestD = d; best = n; }
     });
-    return best;
+    if (best) return best;
+    // 'barchart' is not within 3 edits of 'bar', but one contains the other
+    var pref = null;
+    (names || []).forEach(function (n) {
+      var lname = String(n).toLowerCase(), lw = word.toLowerCase();
+      if (lw.indexOf(lname) === 0 || lname.indexOf(lw) === 0) {
+        if (!pref || lname.length > pref.length) pref = String(n);
+      }
+    });
+    return pref;
   }
 
   function usageError(kind, message, extra) {

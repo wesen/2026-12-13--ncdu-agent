@@ -50,6 +50,7 @@
 
   function bindKind(b) {
     if (!b || typeof b !== 'object') return null;
+    if (typeof b.q === 'string') return 'q-as-string';
     if (b.q && typeof b.q === 'object') return 'q';
     if (typeof b.saved === 'string' && b.saved) return 'saved';
     if (Array.isArray(b.rows)) return 'rows';
@@ -108,6 +109,7 @@
       if (def.bind !== 'none' && b.kind !== 'stats') {
         var bk = bindKind(b.bind);
         if (!bk) push(at + '.bind', 'missing_bind', b.kind + ' has no bind', 'bind: { q } | { saved } | { rows } | { value }', 'error');
+        else if (bk === 'q-as-string') push(at + '.bind.q', 'bad_bind_shape', 'bind.q is a string, not a query', 'pass the component or its IR: { q: files().top(5) } or { q: q.toIR() }', 'error');
         else {
           if (def.bind === 'scalar' && (bk === 'rows' || bk === 'q' || bk === 'saved')) {
             // a bind returning rows is fine for a scalar if `field` is a selector

@@ -1,0 +1,2 @@
+[  230365ms] Error: spec at blocks[0].map.value: verdicts needs map.value — map: { label, value }
+    at self.onmessage (http://s3bbb4e6e1fca6c2e719f.sbx.localhost:18300/v/4/ui/eval-worker.js:140:22)

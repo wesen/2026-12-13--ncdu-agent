@@ -956,3 +956,107 @@ promises and fix what they expose.
 ### Technical details
 - Container extensions that must identify themselves: png, jpg, jpeg, gif, mp4, mkv, mov,
   webm, zip, gz, pdf, sqlite, iso.
+
+---
+
+## Step 13: Delete the remote test deployment, run local, and let the real agent loose
+
+The request was to remove the test stores ("we only want local") and to answer whether
+slop-computer itself needs to change. Both needed work: a cleanup, a local deployment, and
+the first run of the **real** agent (the local server has `--llm pi`), which found two API
+gaps nobody could have seen from the design.
+
+### Prompt Context
+**User prompt (verbatim):** "remove the test stores, we only want local. Does this need slop computer modifications?"
+
+**Assistant interpretation:** Delete the remote stores and mount; make the local deployment
+the one that counts; then answer the platform question with evidence from the built app.
+
+**Inferred user intent:** No stray state on a shared server, and a straight answer about
+whether slop has to change.
+
+**Commit (code):** see the commit that follows this step.
+
+### What I did
+- `slop mount rm apps.slop.yolo.scapegoat.dev /ncdu` → `removed`.
+- `slop store rm ncdu1` → `deleted: ncdu1`; `slop store rm ncdudata` → `deleted: ncdudata`.
+  Verified: no `ncdu` stores and no `/ncdu` mounts remain on that server.
+- Found the local server was already running: `slop serve --local --llm pi --data
+  /home/manuel/.local/share/slop-local --listen 127.0.0.1:18300 --admin-email
+  jig@example.test`. Logged in as that admin with an **isolated** credentials file
+  (`ncdu-app/data/creds.yaml`, gitignored) so the normal login is untouched.
+- Local deploy: store `ncdu`, push, instance `ncdu1`, mount
+  `apps.localhost:18300/ncdu`, `@guest view` + `@guest interact`,
+  `slop policy set ncdu sample @member on`, `slop llm set jig@example.test on --budget 500000`.
+- Wrote `ncdu-app/scripts/local-up.sh` so this is one command next time.
+- Ran the real agent in the browser and fixed what it exposed (below).
+
+### Why
+- The local server is the one with a model backend, so it is the only place the agent
+  path can be tested at all.
+
+### What worked (evidence)
+- `slop app status ncdu` → `broken: ""`; `slop app logs ncdu` → `seeded generation 1
+  1094 files 117023115066 bytes`; `slop call ncdu1 scan.status` → `state: complete`.
+- Guest browser: the app renders (Navigator treemap, Files table, slider, cache hit).
+- Signed in as `jig@example.test`: `agentAvailable: true`, and the agent ran a real
+  investigation — top-5 by size, an integrity filter, then a careful answer that named both
+  queries and explained the sparse file correctly. A second run created a tile
+  (`▤ Top 5 files — size & integrity verdict`) through `ui.tile`.
+- 64 node tests still pass.
+
+### What didn't work (and what I changed)
+- The agent wrote `explain(q)` and got `explain is not defined`; it also had no way to
+  verify a file, so "broken" was unanswerable from the sandbox. Added to the eval scope:
+  `explain(q)`, `run(q)`, `verify(paths, checks)`, `read(path, {range})`, and an `fx`
+  namespace (`stat`, `read`, `verify`, `dir`, `list`, `findings`); rewrote the system
+  prompt around "components are lazy — call `.run()`" and the verify call.
+- The agent passed **components** where a spec wants an IR (`bind: { q: files().top(5) }`),
+  which is the natural thing to write and failed validation. `ui.tile`/`ui.report` now
+  convert components to IRs inside the sandbox (`normalizeSpec`), and `spec.js` says
+  "bind.q is a string, not a query — pass the component or its IR" when it is a string.
+- Error text was truncated by long component descriptions
+  (`files().orderBy("size","desc").orderBy("size","de…`), hiding the actual mistake; the
+  guard now caps the component name at 60 chars in messages.
+- `slop.visitor()` is `{}`; `user.me()` works (already known, re-confirmed here).
+- First agent ran 12+ evals in a loop and hit `quota_exceeded` at a 200k budget. Two
+  causes: the missing bind conversion (fixed) and a prompt that did not say "read
+  `ui.specDoc()` before writing a spec" (added). Budget raised to 500k for testing; the
+  loop is the behaviour this app exists to bound, so the prompt matters more than the budget.
+
+### What I learned
+- An agent's first-contact failures are UX data: every one of them was a missing
+  affordance (`verify`, `fx`, component→IR), not a model mistake.
+- The local server with `--llm pi` is the real integration test; the fake backend could
+  never have shown me the bind-shape problem, because no one was writing specs.
+
+### What was tricky to build
+- `normalizeSpec` must run **before** the spec is serialized to the actor, because a
+  component holds functions (`pure()` sources) and the spec must be plain JSON.
+
+### What warrants a second pair of eyes
+- `fx.list` is `files().under(p).limit(200)`; a 200-row cap is arbitrary and the model is
+  not told the truncation happened. `run()` reports `total`; `fx.list` should too.
+- The agent-created tile's stat read `unknown 561.8 GB` — the model chose a field name the
+  selector parser did not recognise. `applySelector` returns `null` for an unparsable
+  selector and the renderer prints it as a value; it should refuse the block at validation
+  time instead (the validator only checks stats' `field`, not `stat`'s).
+
+### What should be done in the future
+- Validate `stat.field` with the same selector parser the stats items use (one-line fix in
+  `spec.js`, but it deserves a test).
+- Publish the answers to `reference/03-slop-change-requests.md` as the slop tickets, if
+  the real-disk provider is picked up.
+
+### Code review instructions
+- `cd ncdu-app && node --test 'test/*.test.js'`.
+- `bash ncdu-app/scripts/local-up.sh` then open `http://apps.localhost:18300/ncdu`,
+  sign in with `jig@example.test`, ask "what are the five biggest files and are any of
+  them broken?".
+- For the platform answer: `ttmp/.../reference/03-slop-change-requests.md`.
+
+### Technical details
+- Local: `http://slop.localhost:18300`, live host `apps.localhost:18300`, data
+  `~/.local/share/slop-local`, isolated creds `ncdu-app/data/creds.yaml`.
+- Remote cleanup: stores `ncdu1`, `ncdudata` deleted; mount `/ncdu` on
+  `apps.slop.yolo.scapegoat.dev` removed.

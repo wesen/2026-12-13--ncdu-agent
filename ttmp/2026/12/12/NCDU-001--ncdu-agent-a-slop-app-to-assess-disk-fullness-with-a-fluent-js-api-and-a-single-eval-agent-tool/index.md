@@ -28,6 +28,10 @@ RelatedFiles:
       Note: the agent capability contract (tools run in the page, registered at open)
     - Path: abs:///home/manuel/code/wesen/slop-computer/pkg/doc/topics/40-actors.md
       Note: the actor contract and module catalogue
+    - Path: repo://ncdu-app/scripts/local-up.sh
+      Note: one-command local deployment with isolated credentials
+    - Path: repo://ncdu-app/ui/eval-worker.js
+      Note: the agent's eval scope (fx, verify, explain, ui)
 ExternalSources: []
 Summary: Design ticket for a slop app that indexes a filesystem (ncdu-style, cached), exposes a fluent self-documenting JS API, and puts an LLM agent on top with a single eval() tool. The UI is a workbench dock of tiles, and the agent can generate tiles/reports and inline chat cards from a versioned UI DSL. v1 runs on a deterministic fake provider; a host-fs module is the deferred real-disk path.
 LastUpdated: 2026-12-12T16:40:00-05:00

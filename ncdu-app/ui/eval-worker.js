@@ -31,6 +31,7 @@ function yaml(v, ind, depth) {
   if (typeof v === 'string') return v.length < 160 && !/\n/.test(v) ? v : JSON.stringify(v.length > 160 ? v.slice(0, 160) + '…' : v);
   if (typeof v === 'function') return '[function ' + (v.name || '') + ']';
   if (typeof v !== 'object') return String(v);
+  if (typeof v.then === 'function') return '[Promise — await it]';
   if (depth > 4) return Array.isArray(v) ? '[array ' + v.length + ']' : '{…}';
   if (Array.isArray(v)) {
     if (!v.length) return '[]';
@@ -57,14 +58,32 @@ function compileReport(r) {
   return { v: 1, kind: 'report', title: r.title, subtitle: r.subtitle || '', icon: r.icon || 'chart', blocks: blocks.slice(0, 8) };
 }
 
+// A spec says { q: <IR> }, but the natural thing to write is { q: files().bigger(…) }.
+// Convert components here, in the sandbox, before anything is serialized or sent.
+function irOf(v) {
+  if (v && typeof v.toIR === 'function') return v.toIR();
+  return v;
+}
+function normalizeSpec(spec) {
+  var out = JSON.parse(JSON.stringify(spec, function (k, v) { return (v && typeof v.toIR === 'function') ? v.toIR() : v; }));
+  (out.blocks || []).forEach(function (b) {
+    if (b && b.bind && b.bind.q) b.bind.q = irOf(b.bind.q);
+    (b && b.items || []).forEach(function (it) { if (it && it.bind && it.bind.q) it.bind.q = irOf(it.bind.q); });
+  });
+  return out;
+}
+
 var ui = {
   tile: function (spec) {
+    spec = normalizeSpec(spec);
     return rpc('tile.create', { spec: spec }).then(function (r) {
       self.postMessage({ type: 'open', view: r.view, id: r.id });
       return r;
     });
   },
   report: function (r) { return ui.tile(compileReport(r)); },
+  doc: function () { return self.NCDU.spec.doc(); },
+  help: function () { return self.NCDU.spec.doc().toPrompt(); },
   update: function (id, patch) { return rpc('tile.update', { id: id, patch: patch }); },
   list: function () { return rpc('tile.list', {}); },
   remove: function (id) { return rpc('tile.delete', { id: id }); },
@@ -72,9 +91,34 @@ var ui = {
   blockKinds: function () { return Object.keys(self.NCDU.spec.BLOCKS); },
 };
 
+// fx: direct calls for runtime probing (guide 01 §4). Each one is bounded and each one
+// reports what it read, so the model can reason about cost.
+var fx = {
+  stat: function (p) {
+    return rpc('file.read', { path: p, range: [0, 0] }).then(function (r) {
+      return { path: r.path, size: r.size, readable: r.bytes != null };
+    });
+  },
+  read: function (p, o) { return rpc('file.read', { path: p, range: (o && o.range) || [0, 4096] }); },
+  verify: function (paths, checks) {
+    var list = Array.isArray(paths) ? paths : [paths];
+    if (list.length > 500) return Promise.reject(new Error('verify takes at most 500 paths per call; narrow the query first'));
+    return rpc('file.verify', { paths: list, checks: checks || ['magic', 'truncated'] });
+  },
+  dir: function (p) { return runtime.dirs(p).run().then(function (r) { return r.rows.filter(function (d) { return d.path === p; })[0] || null; }); },
+  list: function (p) { return runtime.files().under(p).limit(200).run(); },
+  findings: function (p) { return rpc('file.verify', { paths: [p], checks: ['magic', 'truncated', 'empty'] }); },
+};
+
 function scopeApi() {
   var api = Object.assign({}, runtime, {
     ui: ui,
+    fx: fx,
+    // shorthand the model reaches for: explain(q) and run(q)
+    explain: function (q) { return q.explain(); },
+    run: function (q, o) { return q.run(o); },
+    verify: fx.verify,
+    read: fx.read,
     vars: function (k, v) {
       if (arguments.length === 0) return VARS;
       if (arguments.length === 1) return VARS[k];

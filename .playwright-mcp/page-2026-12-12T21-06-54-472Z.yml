@@ -1,0 +1,18 @@
+- generic [ref=f15e1]:
+  - banner [ref=f15e2]:
+    - generic [ref=f15e3]: ncdu-agent
+    - button "Share" [ref=f15e4] [cursor=pointer]
+    - generic [ref=f15e5]:
+      - generic [ref=f15e6]: jig
+      - button "Sign out" [ref=f15e7] [cursor=pointer]
+  - main [ref=f15e8]:
+    - iframe [ref=f15e9]:
+      - banner [ref=f16e2]:
+        - generic [ref=f16e3]:
+          - generic [ref=f16e4]: ▤
+          - generic [ref=f16e5]: ncdu-agent
+          - generic [ref=f16e6]: gen 1 · 1094 files · 109 GB
+        - generic [ref=f16e7]:
+          - button "tiles ▾" [ref=f16e8] [cursor=pointer]
+          - button "reset layout" [ref=f16e9] [cursor=pointer]
+          - button "rescan (fake)" [ref=f16e10] [cursor=pointer]

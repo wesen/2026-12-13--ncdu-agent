@@ -31,3 +31,7 @@ Implemented ncdu-app and verified it on a live slop server: fake provider + inde
 - /home/manuel/code/wesen/2026-12-13--ncdu-agent/ncdu-app/actor.js — the server half — scan, queries, verify, tiles, plans
 - /home/manuel/code/wesen/2026-12-13--ncdu-agent/ncdu-app/ui/eval-worker.js — the eval sandbox
 - /home/manuel/code/wesen/2026-12-13--ncdu-agent/ncdu-app/ui/tile.js — the spec renderer
+
+## 2026-12-12
+
+Removed the remote test deployment (stores ncdu1/ncdudata and the /ncdu mount), deployed locally via scripts/local-up.sh, and ran the real agent (--llm pi) for the first time. Added fx/verify/explain to the eval scope, component-to-IR conversion in specs, and shorter names in proxy errors. Wrote reference/03 answering the slop-change question.

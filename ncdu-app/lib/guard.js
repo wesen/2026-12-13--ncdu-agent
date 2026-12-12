@@ -49,8 +49,14 @@
   }
 
   // guard(target, meta) — meta: {name, doc?, methods?: [...], usage?: {name: 'where(pred)'}}
+  function shortName(n) {
+    n = String(n || 'this component');
+    return n.length > 60 ? n.slice(0, 57) + '…' : n;
+  }
+
   function guard(target, meta) {
     var names = meta.methods || Object.keys(target);
+    meta = Object.assign({}, meta, { name: shortName(meta.name) });
     return new Proxy(target, {
       get: function (t, k, r) {
         if (k === 'then') return undefined;               // never accidentally thenable

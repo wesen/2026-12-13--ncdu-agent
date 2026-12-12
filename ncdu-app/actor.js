@@ -317,7 +317,7 @@ defineActor({
       const r = spec.validate(args.spec);
       if (!r.ok) {
         const first = r.issues.filter(function (i) { return i.severity === 'error'; })[0];
-        ctx.fail('invalid_argument', 'spec: ' + first.message + (first.fix ? ' (' + first.fix + ')' : ''));
+        ctx.fail('invalid_argument', 'spec at ' + (first.path || '(root)') + ': ' + first.message + (first.fix ? ' — ' + first.fix : ''));
       }
       // idempotent by (owner, title): an eval that runs twice updates, never duplicates
       const existing = db.collection('tiles').get().docs.filter(function (d) {

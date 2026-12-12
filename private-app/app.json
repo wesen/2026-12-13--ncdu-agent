@@ -1,0 +1,7 @@
+{
+  "title": "Private disk usage",
+  "type": "ncdu",
+  "page": "index.html",
+  "actor": "actor.js",
+  "capabilities": {"db": {"rules": []}}
+}

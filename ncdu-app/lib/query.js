@@ -14,7 +14,7 @@
   'use strict';
 
   var ENTRY_COLS = 'path,name,parent,ext,kind,size,alloc,mtime,nlink';
-  var DIR_COLS = 'path,name,parent,depth,bytes AS size,alloc,nfiles,ndirs,dup_bytes AS dupBytes,scanned,err';
+  var DIR_COLS = 'path,name,parent,depth,bytes,bytes AS size,alloc,nfiles,ndirs,dup_bytes AS dupBytes,scanned,err';
 
   var CMP = { eq: '=', ne: '!=', gt: '>', gte: '>=', lt: '<', lte: '<=' };
 
@@ -32,8 +32,8 @@
 
   function srcSql(n, gen) {
     if (n.op === 'files') return { sql: 'SELECT ' + ENTRY_COLS + " FROM fs_entries WHERE gen = ? AND kind <> 'dir' ORDER BY size DESC", params: [gen] };
-    if (n.op === 'tree') return { sql: 'SELECT ' + ENTRY_COLS + " FROM fs_entries WHERE gen = ? AND kind <> 'dir' AND (path = ? OR path LIKE ?) ORDER BY size DESC", params: [gen, n.path, n.path + '/%'] };
-    if (n.op === 'dirs') return { sql: 'SELECT ' + DIR_COLS + ' FROM fs_dirs WHERE gen = ? AND (path = ? OR path LIKE ?) ORDER BY bytes DESC', params: [gen, n.path, n.path + '/%'] };
+    if (n.op === 'tree') return { sql: 'SELECT ' + ENTRY_COLS + " FROM fs_entries WHERE gen = ? AND kind <> 'dir' AND (path = ? OR substr(path,1,length(?)) = ?) ORDER BY size DESC", params: [gen, n.path, n.path + '/', n.path + '/'] };
+    if (n.op === 'dirs') return { sql: 'SELECT ' + DIR_COLS + ' FROM fs_dirs WHERE gen = ? AND (path = ? OR substr(path,1,length(?)) = ?) ORDER BY bytes DESC', params: [gen, n.path, n.path + '/', n.path + '/'] };
     return null;
   }
 
@@ -57,7 +57,7 @@
             return { sql: { sql: 'SELECT * FROM (' + inner.sql.sql + ') WHERE ' + n.field + ' LIKE ?', params: inner.sql.params.concat([n.value]) }, ops: inner.ops };
           }
           if (n.cmp === 'under') {
-            return { sql: { sql: 'SELECT * FROM (' + inner.sql.sql + ') WHERE (path = ? OR path LIKE ?)', params: inner.sql.params.concat([n.value, n.value + '/%']) }, ops: inner.ops };
+            return { sql: { sql: 'SELECT * FROM (' + inner.sql.sql + ') WHERE (path = ? OR substr(path,1,length(?)) = ?)', params: inner.sql.params.concat([n.value, n.value + '/', n.value + '/']) }, ops: inner.ops };
           }
         }
         return { sql: inner.sql, ops: inner.ops.concat([{ type: 'where', field: n.field, cmp: n.cmp, value: n.value }]) };

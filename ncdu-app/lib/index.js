@@ -86,7 +86,7 @@
       p.ndirs += 1;
     });
     // a partial subtree makes its ancestors partial
-    all.sort(function (a, b) { return a.depth - b.depth || (a.path < b.path ? -1 : 1); });
+    // Keep the deepest-first order so errors reach every ancestor.
     all.forEach(function (d) {
       if (d.scanned === 2 && d.parent && rows[d.parent] && rows[d.parent].scanned !== 2) rows[d.parent].scanned = 2;
     });

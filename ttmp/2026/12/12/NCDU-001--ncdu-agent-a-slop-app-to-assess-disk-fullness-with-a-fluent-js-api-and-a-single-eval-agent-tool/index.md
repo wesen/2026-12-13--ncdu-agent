@@ -78,6 +78,10 @@ page runtime, agent, store and verb table stay as they are.
   — layout invariants, spec schema, all 16 block kinds with caps, binds, selectors, formats/tones, validation codes, `ncdu:` links, inline fences, fragment rules.
 - [sources/01 — form-skate-workbench provenance](./sources/01-form-skate-workbench-provenance.md)
   — exact archive, sha256, cited files with line counts, and why it is not vendored.
+- [design-doc/03 — does expanding hostfs work?](./design-doc/03-hostfs-module-design-and-expansion-analysis.md)
+  — the real-disk module: grant mechanics verified against the source, a walk-batch API instead of a Node-fs mirror, confinement, limits, nine tests, and what it cannot fix.
+- [playbooks/01 — handoff](./playbooks/01-handoff.md)
+  — start here to continue: what runs, one-command local setup, the inventory, what is unfinished, open decisions, and the traps.
 - [reference/03 — does this need slop changes?](./reference/03-slop-change-requests.md)
   — the answer with evidence: one required change (`hostfs`) for real disks, four small optional asks, and what needed nothing.
 - [diary/01 — research diary](./diary/01-diary-research-and-design-of-ncdu-agent.md)
@@ -100,9 +104,12 @@ generated tile, and inline chat cards hydrate. 64 node tests pass.
 credentials file; the remote test stores were deleted. The local server runs `--llm pi`, so
 the agent is real there. Screenshots: `ncdu-app/docs/screenshots/`.
 
-Not done yet: the real agent conversation (needs a model + LLM budget), duplicate
-detection, a plan that actually moves bytes, block-kind fragments, and the Playwright
-suite. See `tasks.md`.
+Not done yet: real disk reads (blocked on the `hostfs` module, specified in design-doc 03),
+duplicate detection, a plan that actually moves bytes, block-kind fragments, and the
+Playwright suite. See `tasks.md` and `playbooks/01-handoff.md`.
+
+A deep-dive project report for the Obsidian vault is committed in `go-go-parc` as
+`Projects/2026/12/12/PROJECT REPORT - NCDU-001 - Disk usage assessment on slop`.
 
 Open questions for the human: trash as the only destructive verb; which six container
 formats get `truncated()` next; whether an idempotent `ui.tile` (same owner + title →

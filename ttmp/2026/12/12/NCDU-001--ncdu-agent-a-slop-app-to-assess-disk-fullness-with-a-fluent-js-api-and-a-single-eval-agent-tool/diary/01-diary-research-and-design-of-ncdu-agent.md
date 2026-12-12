@@ -1157,3 +1157,95 @@ slop-computer was modified or committed).
   `pkg/actor/modules.go`, `web/runtime/src/desktop.ts`, `pkg/doc/topics/{32,62}-*.md`.
 - The installed `slop` binary predates the merge (2026-12-07), so `slop help` has no
   `capability-desktop` until a `make build`.
+
+---
+
+## Step 15: Answer "would expanding hostfs work?", write the handoff, publish the vault report
+
+Three deliverables in one pass: the technical answer to the hostfs question (as a
+specification the next engineer can implement), a handoff document, and a deep-dive report
+for the vault, which is pushed to `go-go-parc`.
+
+### Prompt Context
+**User prompt (verbatim):** "would expanding hostfs work? Maybe write up your findings so far and we'll hand things off to our colleague to continue. w write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).      
+ Commit and push the bsidian vault when done (go-go-parc vault).   
+
+Also I hope you wrote diary and committed at appropriate intervals?"
+
+**Assistant interpretation:** Answer the module question with a design, produce a handoff for
+a colleague, publish a long-form report into the vault and push it, and account for the
+diary and commit cadence.
+
+**Inferred user intent:** Clean transfer of ownership, with the platform decision settled
+well enough that the next person can implement without re-deriving it.
+
+**Commit (code):** see the commit that follows this step; vault commit `c848b4d`.
+
+### What I did
+- **`design-doc/03-hostfs-module-design-and-expansion-analysis.md`.** Verified the grant
+  path in the source (`catalogModule`: `use()` is null without a *current* grant; config
+  decoded with `DisallowUnknownFields` + `exactKeys` + `Validate()`; `a.io` for real I/O),
+  found that **no module currently uses `ClassScoped`**, and specified a `walk(root, {cursor,
+  maxEntries, sniff})` batch API instead of a Node-`fs` mirror, with the boundary argument in
+  numbers. Includes confinement (`EvalSymlinks` then containment), three gates (server switch,
+  per-app grant, module null), a nine-test list, and what the change cannot fix.
+- **`playbooks/01-handoff.md`.** What runs with evidence, the one-command local setup,
+  file inventory, four facts that save an hour, the deliberately-unfinished table, five open
+  decisions with defaults, eight traps that already cost time, and the document order.
+- **Vault report** `Projects/2026/12/12/PROJECT REPORT - NCDU-001 - Disk usage assessment on
+  slop - A Technical Deep Dive.md` in `go-go-parc`: textbook-style prose (no analogies),
+  mermaid diagrams for the architecture, the IR/SQL/JS split and the walk-batch sequence,
+  real traces (the PureRequired error, the allowlist message, the three first-contact evals),
+  and the five corrected claims.
+
+### Why
+- "Would it work?" is answered twice: the mechanics exist (source-checked), and the *shape*
+  of the module decides whether a scan is 200 turns or a million promises. Answering only the
+  first would have produced a module that works and cannot scan.
+
+### What worked
+- Tests: `node --test 'test/*.test.js'` → 65 pass.
+- Vault: `git push` → `40d49d1..c848b4d  main -> main`.
+- `docmgr validate frontmatter` OK for both new documents; `docmgr doctor` clean.
+
+### What didn't work
+- Nothing failed in this step. The only correction was to move the hostfs answer out of
+  `reference/03` and into its own design doc once it grew past a section: a specification
+  with nine tests is not a paragraph.
+
+### What I learned
+- The walk-batch API is the whole design. An `fs`-shaped module (`stat`/`readdir` per entry)
+  would satisfy every requirement on paper and run at IPC speed, which is the failure mode
+  that reads as "the disk is slow" and is not.
+
+### What was tricky to build
+- Nothing built. Writing the vault report required re-reading the ticket rather than the
+  memory of the build: three numbers in the first draft (line counts, test counts) were stale
+  and had to be regenerated from the files.
+
+### What warrants a second pair of eyes
+- The claim that no module uses `ClassScoped` is a `grep` over the current tree
+  (`grep -rn "ClassScoped"` → the constant only). If a bridged module registers with it
+  through a helper, the grant path is less novel than design-doc 03 says.
+- The cost estimates in design-doc 03 §6 are estimates; the first implementation should
+  replace them with measurements.
+
+### What should be done in the future
+- Implement `hostfs` from design-doc 03, then point `lib/index.js` at a real directory in a
+  test and reuse the existing contract assertions.
+- Add the golden-IR and simulator patterns from `web/desktop-api` to the tile spec tests.
+
+### Code review instructions
+- `design-doc/03` §2 and §4 have the source citations that decide the shape; §8 is the test
+  list to implement first.
+- `playbooks/01-handoff.md` §2 is the runbook; if it does not work on a clean machine, it is
+  wrong.
+- Vault: `Projects/2026/12/12/PROJECT REPORT - NCDU-001 - …`, commit `c848b4d`.
+
+### Technical details
+- Module class mechanics: `pkg/actor/catalog.go:27-33` (classes), `:56-73` (`Module`),
+  `:90-140` (`DecodeConfig`), `pkg/actor/modules.go` (`catalogModule`), `pkg/actor/actor.go:924`
+  (`io`).
+- Commit cadence for this ticket: `git -C /home/manuel/code/wesen/2026-12-13--ncdu-agent log
+  --oneline` shows every checkpoint from `d694c15` (index/query) through this step; the diary
+  has a numbered step per checkpoint.

@@ -43,3 +43,12 @@ Rebased slop-computer to 2c208c71 (PR #68, Slop Desktop + desktop capability) an
 ### Related Files
 
 - /home/manuel/code/wesen/2026-12-13--ncdu-agent/ttmp/2026/12/12/NCDU-001--ncdu-agent-a-slop-app-to-assess-disk-fullness-with-a-fluent-js-api-and-a-single-eval-agent-tool/reference/03-slop-change-requests.md — platform answer, now with the PR #68 section
+
+## 2026-12-12
+
+Answered 'would expanding hostfs work?' with a specification (design-doc 03: verified grant path, first scoped module, walk-batch API, confinement, nine tests, limits), added a handoff playbook, and published a textbook-style deep-dive report to the go-go-parc vault (commit c848b4d, pushed).
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-12-13--ncdu-agent/ttmp/2026/12/12/NCDU-001--ncdu-agent-a-slop-app-to-assess-disk-fullness-with-a-fluent-js-api-and-a-single-eval-agent-tool/design-doc/03-hostfs-module-design-and-expansion-analysis.md — the real-disk module specification
+- /home/manuel/code/wesen/2026-12-13--ncdu-agent/ttmp/2026/12/12/NCDU-001--ncdu-agent-a-slop-app-to-assess-disk-fullness-with-a-fluent-js-api-and-a-single-eval-agent-tool/playbooks/01-handoff.md — continuation runbook

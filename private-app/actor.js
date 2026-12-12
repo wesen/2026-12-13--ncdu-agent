@@ -2,6 +2,7 @@ const index = require('./lib/disk.js').scanner(
   use('sql'),
   use('alarm'),
   use('hostfs'),
+  use('time'),
 );
 defineActor({
   actions: {

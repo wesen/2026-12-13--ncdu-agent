@@ -16,7 +16,7 @@ function fixture(walk) {
       next = data;
     },
   };
-  const index = scanner(sql, alarm, { walk });
+  const index = scanner(sql, alarm, { walk }, { sleep: async () => {} });
   async function tick() {
     const data = next;
     next = null;

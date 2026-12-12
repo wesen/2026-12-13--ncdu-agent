@@ -1,4 +1,4 @@
-// Private store only. Each step is a single alarm, with at most one I/O yield.
+// Private store only. One alarm starts the scan. Each async I/O resumes in a new turn.
 'use strict';
 const query = require('./query.js');
 const ir = require('./ir.js');
@@ -6,7 +6,7 @@ const base = '/demo';
 // Match the existing actor's insert slice for the two SQL-only phases.
 const batch = 200;
 
-function scanner(sql, alarm, disk) {
+function scanner(sql, alarm, disk, time) {
   function latest() {
     return sql.one('SELECT * FROM fs_gen ORDER BY gen DESC LIMIT 1');
   }
@@ -168,7 +168,6 @@ function scanner(sql, alarm, disk) {
       page.entries.length,
       gen,
     );
-    schedule(ctx, gen);
   }
 
   function account(g) {
@@ -242,18 +241,24 @@ function scanner(sql, alarm, disk) {
         d.parent,
       );
     }
-    schedule(ctx, gen);
   }
-  function step(ctx, data) {
-    const g = latest();
-    if (!g || g.gen !== data.gen || g.state !== 'running') return;
-    if (g.note === 'walk') {
-      const d = pending(g.gen);
-      if (d) return walk(ctx, g.gen, d);
-      sql.run("UPDATE fs_gen SET note='account' WHERE gen=?", g.gen);
-    } else if (g.note === 'account') account(g);
-    else return rollup(ctx, g.gen);
-    schedule(ctx, g.gen);
+  async function step(ctx, data) {
+    // Slop polls alarms once a second. Disk I/O already yields the transaction.
+    // Yield explicitly between SQL batches so cancellation can run there too.
+    while (true) {
+      const g = latest();
+      if (!g || g.gen !== data.gen || g.state !== 'running') return;
+      if (g.note === 'walk') {
+        const d = pending(g.gen);
+        if (d) {
+          await walk(ctx, g.gen, d);
+          continue;
+        }
+        sql.run("UPDATE fs_gen SET note='account' WHERE gen=?", g.gen);
+      } else if (g.note === 'account') account(g);
+      else rollup(ctx, g.gen);
+      await time.sleep(0);
+    }
   }
   function run(n) {
     const gen = current();

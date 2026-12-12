@@ -137,3 +137,57 @@ Run python3 private-app/smoke.py as an ordinary user without an installed state 
 ### Technical details
 
 Snapshot 1, store ncdu1, root label derived from device and inode. After withdrawal scan.start returned “error: actor_error: Error: hostfs grant unavailable at start (lib/disk.js:60:22(10))” while generation 1 remained readable.
+
+## Step 3: Measure the cost of the alarm schedule
+
+The automated fixture was small enough that polling dominated the latency. I kept the durable start alarm and reused Slop’s existing real I/O continuation mechanism to avoid a one-second wait at every directory page.
+
+### Prompt Context
+
+**User prompt ** See Step 1.
+
+**Assistant interpretation:** Deliver a private Desktop profile and the shared guide with tests and a technical report.
+
+**Inferred user intent:** Make real disk assessment usable while preserving the owner’s control over local data.
+
+**Commit (code):** 9b426a8 — private launcher and integration fixture
+
+### What I did
+
+Compared python3 -u smoke.py before and after changing scanner.step. Passed use("time") from the private entry point and updated the Node test harness.
+
+### Why
+
+Manager.Start uses a one-second ticker. Actor.io already settles a walk in a new transaction. SQL-only steps can use time.sleep(0) to yield.
+
+### What worked
+
+The same 209 observations, including 201 additional empty files, produced 206 non-directory names, 65542 apparent and 4096 allocated bytes. The polling interval from the start reply to first observed completion fell from 8.39 s to 0.47 s. All 68 Node cases passed.
+
+### What didn't work
+
+The initial design scheduled an alarm even after a real I/O yield. It passed correctness checks but the polling delay accumulated. No assertion failed.
+
+### What I learned
+
+The unit of scheduling does not need to be the unit of SQL commit.
+
+### What was tricky to build
+
+Every continuation checks the running generation again. A cancel during I/O must precede any new SQL writes from that page.
+
+### What warrants a second pair of eyes
+
+These are two end-to-end observations including CLI overhead. They do not establish a throughput guarantee for home directories.
+
+### What should be done in the future
+
+Profile a wide tree before tuning account batch size. A server stop during a scan requires cancellation and rescan if work stalls.
+
+### Code review instructions
+
+Review scanner.step against pkg/actor/modules.go timeModule and pkg/actor/manager.go Start. Use the same smoke fixture.
+
+### Technical details
+
+Both runs rejected anonymous callers and executable query IR, restored the result after restart, then refused a scan after withdrawal.

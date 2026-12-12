@@ -5,6 +5,16 @@ topics:
       description: Backend services
     - slug: websocket
       description: WebSocket lifecycle & events
+    - slug: slop
+      description: slop-computer platform, apps, actors and capabilities
+    - slug: disk-usage
+      description: Disk space, filesystem sizing and cleanup tooling
+    - slug: js-api
+      description: JavaScript API design (builders, IR, eval surfaces)
+    - slug: agent
+      description: Coding-agent and LLM agent integration
+    - slug: filesystem
+      description: Local filesystem access, scanning and validation
 docTypes:
     - slug: design-doc
       description: Structured rationale and architecture notes
@@ -16,6 +26,10 @@ docTypes:
       description: Ticket landing page
     - slug: skill
       description: Skill documentation (what it's for and when to use it)
+    - slug: analysis
+      description: Deep technical analysis of an existing or proposed system
+    - slug: diary
+      description: Chronological implementation diary
 intent:
     - slug: long-term
       description: Likely to persist

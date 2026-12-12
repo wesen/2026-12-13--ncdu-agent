@@ -1,7 +1,7 @@
 ---
 Title: Private local ncdu on Slop Desktop
 Ticket: NCDU-003
-Status: active
+Status: complete
 Topics:
     - slop
     - filesystem
@@ -20,7 +20,7 @@ RelatedFiles:
       Note: Reproduce accounting evidence
 ExternalSources: []
 Summary: Run a private ncdu instance against a disposable real Linux directory using Slop Desktop authentication.
-LastUpdated: 2026-12-12T18:14:59.868817826-05:00
+LastUpdated: 2026-12-12T18:41:56.862694744-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

@@ -1060,3 +1060,100 @@ whether slop has to change.
   `~/.local/share/slop-local`, isolated creds `ncdu-app/data/creds.yaml`.
 - Remote cleanup: stores `ncdu1`, `ncdudata` deleted; mount `/ncdu` on
   `apps.slop.yolo.scapegoat.dev` removed.
+
+---
+
+## Step 14: Rebase slop-computer onto PR #68 (Slop Desktop) and re-answer the platform question
+
+The user merged a desktop branch and asked me to rebase onto it and look. The point of
+looking was to find out whether Slop Desktop changes the "does this need a `hostfs`
+module?" answer.
+
+### Prompt Context
+**User prompt (verbatim):** "can  you rebase slop-computer and see the desktop computer stuff i just merged https://github.com/go-go-golems/slop-computer/pull/68"
+
+**Assistant interpretation:** Bring `~/code/wesen/slop-computer` up to date (read-only for
+me — this ticket is the only repo I change), read SLOP-014/SLOP-015, and report whether it
+alters the hostfs verdict.
+
+**Inferred user intent:** Check whether the new desktop capability already gives apps access
+to the host's filesystem, which would remove the one platform change I asked for.
+
+**Commit (code):** see the commit that follows this step (ticket docs only; nothing in
+slop-computer was modified or committed).
+
+### What I did
+- `git stash push` of the one modified file (`ttmp/vocabulary.yaml`), `git pull --ff-only`
+  from `d594659a` to **`2c208c71`** (the PR #68 merge, plus four review-fix commits), then
+  `git stash pop`. The pop conflicted (upstream added a `desktop` topic, the stash added
+  `review`); resolved as a **union** and verified with PyYAML that every category has no
+  duplicate slugs. Marked resolved and dropped the stash; nothing committed.
+- Read: `pkg/doc/topics/32-capability-desktop.md` (490 new lines), `62-desktop-app.md`
+  (187), `pkg/apptypes/page.d.ts` (+162), `web/runtime/src/desktop.ts` (215),
+  `web/desktop-api` (engine, simulator, kit), `pkg/actor/modules.go` (+48),
+  `desktop/src/main/desktop/{files,electron}.ts`, `pkg/desktopapi/plan_test.go` + its
+  golden IR, and the PR body.
+- Recorded the analysis as `reference/03` §6.
+
+### Why
+- The answer "one Go module is required" is only true if nothing else on the platform can
+  read the disk. A new desktop capability is exactly the kind of thing that could make it
+  false, so I checked the implementation rather than the PR description.
+
+### What worked
+- The rebase is clean and the branch is `2c208c71`; the working tree is back to the state I
+  found it in (one modified vocabulary file, two untracked items).
+
+### What didn't work
+- `git stash pop` conflicted on `ttmp/vocabulary.yaml` (both sides added a topic). A union
+  resolution was right here because the file is an additive list; `git stash` kept the entry
+  until I dropped it, so nothing was at risk.
+
+### What I learned
+- **Slop Desktop does not read a directory.** The picker is
+  `showOpenDialog({properties: ['openFile']})`, so no `openDirectory`, no `readdir`, no
+  `stat` of an arbitrary path. Files become readable one at a time, by consent (pick, drop,
+  open-with), as `{name, size, type, read()}`. A scan cannot be built on that.
+- It is, however, a **whole new surface** for this app: a tray whose label is the index
+  total (`use('desktop').state('total')` from the actor), menu items that call
+  `file.verify`, a global shortcut, drop-a-file-to-verify. That needs **no platform change**
+  — one `desktop.js` and a `capabilities.desktop` block.
+- `web/desktop-api` is the same design as our tile DSL, one level more mature: kinds +
+  params + fragments + proxy diagnostics + **a golden IR** + **a simulator**. Two things to
+  copy before `spec.js` hardens.
+- `pkg/client/dial.go` (loopback dialing of `*.localhost`) is what makes our local-only path
+  dependable on macOS.
+
+### What was tricky to build
+- Nothing built. The tricky part was reading carefully enough not to hand back a
+  "no change needed" that would be wrong: the capability *looks* like file access until you
+  see `openFile`-only in the adapter.
+
+### What warrants a second pair of eyes
+- Whether a **directory drop** (`d.drop` with `accept({types})`) can deliver a folder
+  recursively. `files.ts` maps a path to `{name, size, type}` with `statSync`, and the
+  picker refuses directories, so my reading is "no" — but a drop of a folder is worth one
+  experiment before anyone concludes it is impossible.
+- If drive-by scanning without `hostfs` matters, the smallest platform ask is **an
+  `openDirectory` picker plus `readdir` on a picked directory** — consent once per tree,
+  not per file. That is a much smaller change than the module and might be the better one.
+
+### What should be done in the future
+- A `desktop.js` for ncdu-agent (tray total, open workbench, verify a dropped file), once
+  the local binary is rebuilt with PR #68.
+- Port the golden-IR and simulator ideas to `spec.js` tests.
+
+### Code review instructions
+- `cd ~/code/wesen/slop-computer && git log --oneline -1` → `2c208c71`.
+- `pkg/doc/topics/32-capability-desktop.md` §"A picked file" and
+  `desktop/src/main/desktop/electron.ts:112-131` are the two places that settle the
+  hostfs question.
+- Ticket: `reference/03-slop-change-requests.md` §6.
+
+### Technical details
+- PR #68 files of interest: `pkg/client/dial.go`, `cmd/slop/cmds/auth_desktop.go`,
+  `desktop/src/main/desktop/{host,scene,bridge,installations,files}.ts`,
+  `web/desktop-api/{src,test}`, `pkg/desktopapi/{desktopapi.go,plan_test.go,testdata}`,
+  `pkg/actor/modules.go`, `web/runtime/src/desktop.ts`, `pkg/doc/topics/{32,62}-*.md`.
+- The installed `slop` binary predates the merge (2026-12-07), so `slop help` has no
+  `capability-desktop` until a `make build`.

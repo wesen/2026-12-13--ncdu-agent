@@ -190,3 +190,77 @@ Local server `http://slop.localhost:18300` (`--local --llm pi`, data
   real model calls and creates a tile (`▤ Top 5 files — size & integrity verdict`)
 - the remote test stores (`ncdudata`, `ncdu1`) and the `/ncdu` mount on
   `apps.slop.yolo.scapegoat.dev` were **deleted**; this ticket is local-only.
+
+---
+
+## 6. Slop Desktop (PR #68) — read after the rebase
+
+`slop-computer` was fast-forwarded to `2c208c71` ("Merge pull request #68 … Slop Desktop
+and desktop apps", SLOP-014 + SLOP-015). This section is what it is, and what it does and
+does not do to the answer above.
+
+### 6.1 What it adds
+
+| Piece | Where | What it is |
+|---|---|---|
+| loopback dial | `pkg/client/dial.go` | the CLI can reach `*.localhost` (Go's resolver cannot on macOS — this is why the local-only path is now reliable) |
+| desktop mode | `pkg/config/config.go` (`desktop:`), `cmd/slop/cmds/auth_desktop.go`, `serve.go` | sign-in with a per-launch secret traded for a one-time handoff code; `slop auth desktop`; the secret is removed from the server's environment so eval workers never inherit it |
+| the app | `desktop/` (Electron 45) | a supervisor: first run, settings, tray, backups before updates, logs, installs the `slop` command, updater |
+| the capability | `capabilities.desktop {entry, include, features, level}` + a `desktop` policy cell (off by default) + a grant only on a desktop-mode server, for its owner | `pkg/commands/{appdesktop,policy,mounts}.go` |
+| the grammar | `web/desktop-api` (~1.2 k lines incl. a testing kit) | kinds `tray item menu window shortcut drop files dock timer`, **signals**, **parameters**, **fragments**, **proxy diagnostics located at the author's line**, an engine and a **simulator** |
+| plan evaluation | `pkg/desktopapi/`, `slop desktop plan`, `slop desktop kit` | the desktop file runs in goja with the same grammar; a **golden IR** (`pkg/desktopapi/testdata/desktop-notes.ir.json`) keeps goja and Node equal |
+| actor side | `pkg/actor/modules.go` | `use('desktop').state(name).get()/.set(v)` — one document per value at `desktop/state/values/<name>`, which the desktop file follows as a signal |
+| page side | `web/runtime/src/desktop.ts` | `claude.use('desktop')` changes tray/window live, owned by the page's **view** or a **lease**, undone when the view goes away; `asTools` gives agents a closed set of desktop tools, confirmed in native dialogs |
+| files | `pkg/doc/topics/32-capability-desktop.md`, `desktop/src/main/desktop/{files,electron}.ts` | `d.files.associate({ext})` routes a type; a **picked file** is `{kind:'file', name, size, type, read(enc)}` |
+
+### 6.2 It does not remove the need for `hostfs`
+
+The file model is **consent per file**: the person picks, drops or opens a file, and that
+one file becomes readable. Concretely:
+
+- `rt.dialog.open` is implemented with
+  `dialog.showOpenDialog({ properties: ['openFile', ...] })` — **no `openDirectory`**
+  (`desktop/src/main/desktop/electron.ts:112-121`);
+- `write` only succeeds for a path the person chose in a save dialog (`saveTargets`,
+  same file);
+- the docs say it plainly: *"Only files the person picked, dropped or opened are
+  readable."*
+
+There is no `readdir`, no `stat(path)` for an arbitrary path, and no walk. A disk-usage
+tool enumerates millions of paths; asking a person to pick each one is not a scan. So
+§1 still stands: **`hostfs` (or the sidecar) is required for real disks**, and Slop
+Desktop does not change that.
+
+### 6.3 What it *does* unlock, with no platform change
+
+1. **A place for the app's chrome.** `ncdu-agent` can ship a `desktop.js`:
+   - a tray whose label is the index total, fed by the actor:
+     `use('desktop').state('total').set({ bytes, broken })` → `d.state('total')` in the
+     desktop file → the tray label;
+   - menu items: *Open the workbench* (`rt.open('/')`), *Rescan*, *Verify a file…*
+     (`rt.dialog.open` → `rt.actor.call('file.verify', …)`);
+   - a global shortcut that toggles a small window with the current tile;
+   - drop-a-file on the tray → verify → notify.
+   Constraints: the app must be **installed** on Slop Desktop by the server's owner, the
+   server must run in desktop mode, the `desktop` policy cell must be on, and every kind
+   used must be listed in `features`.
+2. **A per-file inspection path that works today** — "drop a file here and I will tell you
+   if it is truncated" is exactly the picked-file API.
+3. **Prior art we should copy.** `web/desktop-api` is the same design as our tile DSL
+   (closed grammar of kinds, params, fragments, proxy diagnostics, a simulator, a golden
+   IR). Two things worth stealing before `spec.js` hardens: the **golden IR test**
+   (`pkg/desktopapi/plan_test.go` + `testdata/*.ir.json`) and the **simulator** pattern
+   (`web/desktop-api/src/testing.ts`), which is how an intern can exercise a spec without
+   a browser or a model.
+
+### 6.4 What it does not change
+
+The 5 s actor turn; tools running in the page; the `{self}` document rules; `visitor()` vs
+`me()`. §1.4, §2.1–2.3 are unaffected.
+
+### 6.5 State of this machine
+
+The installed `slop` binary is from 2026-12-07, so `slop help` does not yet know
+`capability-desktop` / `desktop-app`: `make build` and a server restart with `desktop:`
+are needed to try it. `ncdu-app/scripts/local-up.sh` is unaffected (`auth login --local`),
+and PR #68's `dial.go` is what makes the `*.localhost` target work on macOS as well.

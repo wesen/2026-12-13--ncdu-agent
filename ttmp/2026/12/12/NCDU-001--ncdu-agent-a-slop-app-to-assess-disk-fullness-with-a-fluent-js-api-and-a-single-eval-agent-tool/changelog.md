@@ -35,3 +35,11 @@ Implemented ncdu-app and verified it on a live slop server: fake provider + inde
 ## 2026-12-12
 
 Removed the remote test deployment (stores ncdu1/ncdudata and the /ncdu mount), deployed locally via scripts/local-up.sh, and ran the real agent (--llm pi) for the first time. Added fx/verify/explain to the eval scope, component-to-IR conversion in specs, and shorter names in proxy errors. Wrote reference/03 answering the slop-change question.
+
+## 2026-12-12
+
+Rebased slop-computer to 2c208c71 (PR #68, Slop Desktop + desktop capability) and analysed it: the file model is consent-per-file (openFile-only picker, no readdir/stat/walk), so the hostfs verdict is unchanged; but a desktop.js (tray index total, verify a dropped file, shortcut) needs no platform change, and web/desktop-api is prior art for the tile DSL (golden IR + simulator).
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-12-13--ncdu-agent/ttmp/2026/12/12/NCDU-001--ncdu-agent-a-slop-app-to-assess-disk-fullness-with-a-fluent-js-api-and-a-single-eval-agent-tool/reference/03-slop-change-requests.md — platform answer, now with the PR #68 section

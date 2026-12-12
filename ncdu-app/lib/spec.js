@@ -135,9 +135,14 @@
           if (bindKind(it.bind) !== 'value') literalOnly = false;
         });
       }
-      if (b.kind === 'stat' && b.field) {
-        var s1 = parseSelector(b.field);
-        if (s1 && s1.bad) push(at + '.field', 'bad_field', 'field ' + JSON.stringify(b.field) + ' — ' + s1.why, 'selectors: sum(·), count(), max(·)…');
+      if (b.kind === 'stat') {
+        // a stat that binds rows must say which number it wants — otherwise the renderer
+        // silently shows whatever the selector failed to produce
+        if (bindKind(b.bind) !== 'value' && !b.field) push(at + '.field', 'missing_field', 'stat has no field selector', 'field: "sum(bytes)"');
+        if (b.field) {
+          var s1 = parseSelector(b.field);
+          if (s1 && s1.bad) push(at + '.field', 'bad_field', 'field ' + JSON.stringify(b.field) + ' — ' + s1.why, 'selectors: ' + SELECTORS.join('(·), ') + '(·)');
+        }
       }
 
       // ---- kind-specific

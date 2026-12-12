@@ -102,3 +102,12 @@ test('the spec doc is generated from the registry, so it cannot go stale', () =>
   for (const k of Object.keys(S.BLOCKS)) assert.ok(prompt.indexOf(k) >= 0, k + ' is in the prompt');
   assert.ok(d.completions.length === Object.keys(S.BLOCKS).length);
 });
+
+test('a stat that binds rows must name its number, and the selector is checked', () => {
+  const missing = S.validate({ v: 1, title: 'x', blocks: [{ kind: 'stat', label: 'Total', bind: { saved: 'a' } }] });
+  assert.ok(missing.issues.some((i) => i.code === 'missing_field'));
+  const bad = S.validate({ v: 1, title: 'x', blocks: [{ kind: 'stat', label: 'Total', bind: { saved: 'a' }, field: 'summ(bytes)' }] });
+  assert.ok(bad.issues.some((i) => i.code === 'bad_field'));
+  const ok = S.validate({ v: 1, title: 'x', blocks: [{ kind: 'stat', label: 'Total', bind: { saved: 'a' }, field: 'sum(bytes)' }] });
+  assert.deepEqual(errs(ok), []);
+});

@@ -78,8 +78,10 @@ page runtime, agent, store and verb table stay as they are.
   — layout invariants, spec schema, all 16 block kinds with caps, binds, selectors, formats/tones, validation codes, `ncdu:` links, inline fences, fragment rules.
 - [sources/01 — form-skate-workbench provenance](./sources/01-form-skate-workbench-provenance.md)
   — exact archive, sha256, cited files with line counts, and why it is not vendored.
+- [reference/03 — does this need slop changes?](./reference/03-slop-change-requests.md)
+  — the answer with evidence: one required change (`hostfs`) for real disks, four small optional asks, and what needed nothing.
 - [diary/01 — research diary](./diary/01-diary-research-and-design-of-ncdu-agent.md)
-  — the evidence trail for the platform verdict and for guide 02.
+  — the evidence trail for the platform verdict, guide 02, and steps 8–13 of the build.
 
 ## Key Links
 
@@ -93,9 +95,10 @@ app: the fake provider seeds a 1,094-file / 117 GB generation, the query API and
 cache are live, the dock renders, the eval sandbox answers, `ui.tile(...)` docks a
 generated tile, and inline chat cards hydrate. 64 node tests pass.
 
-Deployed for verification at `https://apps.slop.yolo.scapegoat.dev/ncdu` (stores
-`ncdudata` / `ncdu1`), guest granted `view` + `interact`. Screenshot:
-`ncdu-app/docs/screenshots/01-workbench.png`.
+**Local only.** `bash ncdu-app/scripts/local-up.sh` deploys to the local server
+(`http://slop.localhost:18300`, live host `apps.localhost:18300`) with an isolated
+credentials file; the remote test stores were deleted. The local server runs `--llm pi`, so
+the agent is real there. Screenshots: `ncdu-app/docs/screenshots/`.
 
 Not done yet: the real agent conversation (needs a model + LLM budget), duplicate
 detection, a plan that actually moves bytes, block-kind fragments, and the Playwright

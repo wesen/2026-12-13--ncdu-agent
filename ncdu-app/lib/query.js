@@ -63,7 +63,7 @@
         return { sql: inner.sql, ops: inner.ops.concat([{ type: 'where', field: n.field, cmp: n.cmp, value: n.value }]) };
       }
       case 'whereJs':
-        return { sql: inner.sql, ops: inner.ops.concat([{ type: 'whereJs', src: n.src }]) };
+        return { sql: inner.sql, ops: inner.ops.concat([{ type: 'whereJs', src: n.src, cfg: n.cfg || {} }]) };
       case 'groupBy': {
         var key = n.key;
         var expr = typeof key === 'string' && (sourceKind(n.of) === 'entries' || key === 'parent') ? GROUP_EXPR[key] : null;
@@ -115,13 +115,15 @@
       } else if (op.type === 'whereJs') {
         var fn = toFn(op.src);
         var n = 0;
-        rows = rows.filter(function (r) { if (n++ > budget) throw new Error('whereJs scanned more than ' + budget + ' rows; narrow the SQL part first (bigger, ext, under)'); return !!fn(r); });
+        var cfg = op.cfg || {};
+        rows = rows.filter(function (r) { if (n++ > budget) throw new Error('whereJs scanned more than ' + budget + ' rows; narrow the SQL part first (bigger, ext, under)'); return !!fn(r, cfg); });
         log.push('whereJs: JS predicate over ' + rows.length + ' rows');
       } else if (op.type === 'group') {
         var keyFn = typeof op.key === 'string' ? null : toFn(op.key.src || op.key);
+        var keyCfg = (op.key && op.key.cfg) || {};
         var m = new Map();
         rows.forEach(function (r) {
-          var k = keyFn ? keyFn(r) : r[op.key];
+          var k = keyFn ? keyFn(r, keyCfg) : r[op.key];
           if (k == null || k === '') k = '(none)';
           var g = m.get(k);
           if (!g) { g = { key: k, bytes: 0, alloc: 0, files: 0 }; m.set(k, g); }

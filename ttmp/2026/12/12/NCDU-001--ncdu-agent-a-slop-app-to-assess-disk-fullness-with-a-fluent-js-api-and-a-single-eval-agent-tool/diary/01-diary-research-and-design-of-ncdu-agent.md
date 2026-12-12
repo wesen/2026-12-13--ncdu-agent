@@ -629,3 +629,80 @@ and record each step in this diary.
   file `/home/manuel/Downloads/disk-000.img` (40 GiB apparent, 512 MiB allocated).
 - `explain()` returns `{rows, rowsUpper, exact, matched, scanned, bytes, filteredInJs,
   jsOps, plan[], sql}`.
+
+---
+
+## Step 9: Implement P3/P4 — the fluent API, proxies and the doc protocol
+
+The API is the product, so it got its own commit. Immutable components over the IR,
+`pure()`-branded lambdas, declared parameters whose resolved values travel with the IR,
+`doc()` in its three forms, and proxies that speak in usage lines.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 8.
+**Assistant interpretation:** Implement the query API surface exactly as
+`reference/01` describes it.
+
+**Inferred user intent:** An API the agent can use without reading source, and one that
+fails loudly and usefully when misused.
+
+**Commit (code):** the commit that follows this step.
+
+### What I did
+- `lib/ir.js` — `pure()` branding, node constructors, structural `id()`, `validate()`
+  with per-kind field lists.
+- `lib/guard.js` — the Proxy: `UnknownMember` with edit-distance suggestion,
+  `Immutable` on set/delete, `want()` for typed arguments with usage lines, never thenable.
+- `lib/docs.js` — derived `DocNode` (summary from IR, completions, params), `merge` for
+  authored docs, `toMarkdown()` / `toPrompt()`.
+- `lib/components.js` — `makeRuntime(env)`; every verb from the reference: `at/under`,
+  `where/bigger/smaller/older/newer/ext/kind`, `groupBy/orderBy/top/limit`,
+  `map/select`, `param/bind/params`, `doc/help`, `run/first/explain/toIR/id`,
+  `cache/fresh`, `plan`, `fragment`; `fragments.define/use/install/doc` with a reserved
+  verb list.
+- `test/components.test.js` — 14 tests (now 32 total across the suite).
+
+### Why
+- `withCfg()` (attaching resolved params to `whereJs` nodes) is what makes a slider
+  honest: the cache key changes, and the actor evaluates the predicate with the same
+  config the author saw.
+
+### What worked
+- 32/32 tests pass, including "the parameter value reaches the predicate in the executor".
+
+### What didn't work
+- `proxy.lastCost = …` inside `run()` tripped my own `Immutable` trap. Fixed by keeping
+  the cost in a closure and exposing it as a non-enumerable getter (added to the guarded
+  member list so it does not become an `UnknownMember`).
+- `whereJs` op did not carry `cfg` from `plan()`, so every predicate saw `undefined`
+  params and filtered everything out (`0 > 0`). Fixed in `query.plan()`.
+- `fragments.define` accepted a method that shadows `where`; the conflict was only caught
+  at component construction. Added a `RESERVED` list so `define()` fails first.
+- Derived doc summaries read `.where("size gt 100000000")`; added verb-specific
+  descriptions (`.bigger(...)`, `.ext("mp4")`, `.kind(...)`, `.under(...)`).
+
+### What I learned
+- A proxy that wraps every returned function must not wrap the receiver incorrectly:
+  `guard` applies with the proxy as `this`, which is what makes `this.bigger()` inside a
+  fragment method work.
+
+### What was tricky to build
+- Fragment methods must be visible to the guard's `methods` list *and* be added after the
+  base object is built; they are bound to the proxy, not the raw object, or `this` loses
+  the traps.
+
+### What warrants a second pair of eyes
+- `map()` and `select()` run **client-side** after `run()`; they are the only place a
+  transform touches rows outside the actor. Confirm that is acceptable for P6 (the agent's
+  `eval` returns bounded results anyway).
+
+### What should be done in the future
+- `globs()` needs a SQL-compilable form; today it is a `whereJs` over all files.
+
+### Code review instructions
+- `node --test test/components.test.js`; read `make()` top to bottom — the proxy is built
+  after every method is defined, which is the ordering that matters.
+
+### Technical details
+- `explain()` returns `{rows, rowsUpper, exact, matched, scanned, bytes, filteredInJs,
+  jsOps, plan[], sql}`; a JS predicate sets `exact: false`.

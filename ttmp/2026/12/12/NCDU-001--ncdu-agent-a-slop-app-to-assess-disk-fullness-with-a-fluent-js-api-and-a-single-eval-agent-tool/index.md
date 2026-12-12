@@ -12,6 +12,8 @@ DocType: index
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: abs:///home/manuel/Downloads/form-skate-workbench-full.zip
+      Note: Layout and agent reference archive analysed for design-doc 02 (sha256 f2f6dfb2…87d7e1); not vendored
     - Path: abs:///home/manuel/code/wesen/slop-computer/apps/bench/app.js
       Note: prior art - defineAPI, signature checking, eval worker pool, single-eval system prompt
     - Path: abs:///home/manuel/code/wesen/slop-computer/apps/bench/sandbox.js
@@ -27,10 +29,10 @@ RelatedFiles:
     - Path: abs:///home/manuel/code/wesen/slop-computer/pkg/doc/topics/40-actors.md
       Note: the actor contract and module catalogue
 ExternalSources: []
-Summary: "Design ticket for a slop app that indexes a filesystem (ncdu-style, cached), exposes a fluent self-documenting JS API, and puts an LLM agent on top with a single eval() tool. v1 runs on a deterministic fake provider; a host-fs module is the deferred real-disk path."
-LastUpdated: 2026-12-12T15:55:00-05:00
-WhatFor: "Starting point for implementing ncdu-agent and for the slop platform discussion about host filesystem access."
-WhenToUse: "Read before writing code in this repo or before proposing a slop-computer change."
+Summary: Design ticket for a slop app that indexes a filesystem (ncdu-style, cached), exposes a fluent self-documenting JS API, and puts an LLM agent on top with a single eval() tool. The UI is a workbench dock of tiles, and the agent can generate tiles/reports and inline chat cards from a versioned UI DSL. v1 runs on a deterministic fake provider; a host-fs module is the deferred real-disk path.
+LastUpdated: 2026-12-12T16:40:00-05:00
+WhatFor: Starting point for implementing ncdu-agent (engine and UI) and for the slop platform discussion about host filesystem access.
+WhenToUse: Read before writing code in this repo or before proposing a slop-computer change.
 ---
 
 # ncdu-agent: a slop app to assess disk fullness, with a fluent JS API and a single eval() agent tool
@@ -48,23 +50,32 @@ fragments for extending components, proxy-based diagnostics, and a `doc()` proto
 (`doc()`, `doc({})`, `doc(fn)`) that feeds the UI, autocomplete and the model.
 3. An **agent** whose only tool is `eval(code)`, running against that API inside a
 QuickJS worker on the page.
+4. A **workbench UI**: a dock of tiles (tabs, draggable gutters, splits, per-viewer
+layout) plus a versioned tile/UI DSL, so the agent can create durable tiles and reports,
+or render a live card inline in the chat - every number bound to a query.
 
 **Platform finding (crux of this ticket).** slop's actor `fs` module is an in-memory
 tree, never the host's disk (`pkg/actor/builtins.go:29-31`); `slop eval` and app verbs
 have no filesystem either. So v1 uses a **deterministic fake provider** filling the same
 SQL index a real scanner would (same seam, same contract, and it is what the tests need
 anyway). Real disks need **one narrow slop change**: a `scoped` `hostfs` module plus a
-server switch — design and cost in guide §9. No other slop change is required, and the
+server switch — design and cost in guide 01 §9. No other slop change is required, and the
 page runtime, agent, store and verb table stay as they are.
 
 ## Documents
 
 - [design-doc/01 — intern guide](./design-doc/01-intern-guide-ncdu-agent-a-disk-usage-assessment-app-on-slop-with-a-fluent-js-api-and-a-single-eval-agent-tool.md)
-  — platform orientation, limits, provider seam, index semantics, validity engine, API design, 14 examples simple→complex, the agent, phases P0–P8, testing, the slop-change verdict.
+  — the engine: platform orientation, limits, provider seam, index semantics, validity engine, query API design, 14 examples simple→complex, the agent, phases P0–P8, testing, the slop-change verdict.
+- [design-doc/02 — layout, tiles, generative UI](./design-doc/02-intern-guide-the-workbench-layout-tiles-and-generative-ui.md)
+  — the surface: the form-skate-workbench dock, layout as a document, the Tile DSL, the renderer pipeline, reports, agent tile creation, inline chat cards, phases P4.5–P9.
 - [reference/01 — JS API reference](./reference/01-js-api-reference-the-ncdu-agent-grammar-components-fragments-doc-ir-mutations.md)
   — types, every verb, params, `fx` direct calls, `DocNode`, plans, fragments, proxy error catalogue, cost/cache rules, `toPrompt()`.
+- [reference/02 — tile & UI DSL reference](./reference/02-tile-ui-dsl-reference.md)
+  — layout invariants, spec schema, all 16 block kinds with caps, binds, selectors, formats/tones, validation codes, `ncdu:` links, inline fences, fragment rules.
+- [sources/01 — form-skate-workbench provenance](./sources/01-form-skate-workbench-provenance.md)
+  — exact archive, sha256, cited files with line counts, and why it is not vendored.
 - [diary/01 — research diary](./diary/01-diary-research-and-design-of-ncdu-agent.md)
-  — the evidence trail for the platform verdict.
+  — the evidence trail for the platform verdict and for guide 02.
 
 ## Key Links
 
@@ -73,11 +84,14 @@ page runtime, agent, store and verb table stay as they are.
 
 ## Status
 
-Current status: **active** — design complete and reviewed-ready; implementation not
-started. Next: P0 (app skeleton) and P1 (fake provider + index).
+Current status: **active** — design complete (engine + UI) and reviewed-ready;
+implementation not started. Next: P0 (app skeleton), P1 (fake provider + index), and
+P4.5 (dock shell) can start in parallel.
 
-Open questions for the human (guide §11): trash as the only destructive verb; one store
-vs two; which six container formats get `truncated()` in P6.
+Open questions for the human (guide 01 §11, guide 02 §12): trash as the only destructive
+verb; one store vs two; which six container formats get `truncated()` in P6; whether
+`normalize` parking is acceptable as a change to the reference behaviour; whether an
+idempotent `ui.tile` may overwrite a tile the same person created by hand.
 
 ## Topics
 
@@ -99,6 +113,7 @@ See [changelog.md](./changelog.md) for recent changes and decisions.
 
 - design/ - Architecture and design documents
 - reference/ - Prompt packs, API contracts, context summaries
+- sources/ - External material analysed (provenance, not vendored code)
 - playbooks/ - Command sequences and test procedures
 - scripts/ - Temporary code and tooling
 - various/ - Working notes and research

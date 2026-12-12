@@ -317,3 +317,219 @@ early answer on the platform change.
 
 ### Technical details
 - N/A (documentation).
+
+---
+
+## Step 5: Read the layout reference (form-skate-workbench) and extract its grammar
+
+The request added a second design axis: the UI should follow the layout of
+`~/Downloads/form-skate-workbench-full(2).zip`, and the agent should be able to create
+tiles with reports and stats — generative UI — or put them inline in the chat. Before
+designing, I read that archive's UI files and extracted the parts that are actually
+load-bearing.
+
+### Prompt Context
+**User prompt (verbatim):** "Ok, use a layout inspired by ~/Downloads/form-skate-workbench-full(2).zip and allow the agent to create tiles with reports and stats (generative UI, with a UI DSL) or inline in the chat.
+
+Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+
+commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)"
+
+**Assistant interpretation:** A second intern guide, covering the dock layout, the tile/UI
+DSL, agent-created tiles (reports, stats) and inline-in-chat rendering; stored in the
+ticket, uploaded to reMarkable, with a detailed diary and periodic commits.
+
+**Inferred user intent:** The UI is part of the deliverable, not an afterthought: the app
+must feel like a workbench of movable panels, and the agent must be able to *compose*
+views, not just answer in prose.
+
+**Commit (code):** 684d691 — "NCDU-001: intern guide, JS API reference and research diary"
+(checkpoint commit of step 4 before starting step 5).
+
+### What I did
+- The named file `form-skate-workbench-full(2).zip` does not exist; found
+  `~/Downloads/form-skate-workbench-full.zip` (5,659,421 bytes, sha256 `f2f6dfb2…87d7e1`,
+  263 files, one top dir `formskate/`). Extracted to a temp dir for reading only.
+- Read `app/ui/dock.jsx` (176 lines), `app/ui/app.jsx` (150), `app/ui/agent.jsx` (217),
+  `app/markdown.js` (158), `app/host.js` (463), `app/ui/panels.jsx` (375),
+  `app/ui/common.jsx` (79), `content/docs/00-workbench-tour.md` (63).
+- Recorded provenance, sizes and sha256 in `sources/01-form-skate-workbench-provenance.md`
+  so the analysis is reproducible after the zip is gone.
+
+### Why
+- The requester said "inspired by", so the useful output is the *grammar*, not a port.
+  Reading the smallest files first (dock, app, agent) gives the whole architecture quickly.
+
+### What worked
+- `dock.jsx` is 176 lines and contains the entire layout idea: two node kinds, six pure
+  operations, and `normalize()` as an invariant restorer. That is portable as-is.
+- `app.jsx:39-49` shows the focus-request indirection (something asks; `App` decides
+  open-or-activate) — exactly the shape needed for an agent that wants to open a tile
+  without owning the layout.
+- `host.js:358-402` is a `switch` over a URL verb table — a dispatch-table DSL that a
+  model can write in markdown. `markdown.js:37-50` already renders fenced `svg` as a
+  figure, i.e. inline generative UI with one content type.
+- `panels.jsx:333-375` (`ResultTable` + `Scatter`) is the "rows → table + small plot"
+  primitive we need for stats, and it is ~45 lines.
+
+### What didn't work
+- No failure. One correction: I first estimated `markdown.js` at ~200 lines and the tour
+  doc at 90; the real counts are 158 and 63. Fixed in design-doc 02 §2 before committing.
+
+### What I learned
+- The reference's layout persistence is `localStorage`; slop gives us something better —
+  a document per viewer with a `{self}` rule — which also lets the agent *read* the
+  layout (to decide where a tile would land) without writing it.
+- `normalize()` drops unknown views. That is fine for a static `KNOWN` list and wrong for
+  dynamic tile ids that may be in flight. Parking is the needed change.
+
+### What was tricky to build
+- Nothing built. The subtlety is separating "presentation the model writes" (a fenced
+  inline block) from "state the model creates" (a tile document): conflating them gives
+  either unpersisted reports or chat full of permanent panels.
+
+### What warrants a second pair of eyes
+- The decision that `normalize` parks instead of drops: it changes a proven function, and
+  a bug there loses a user's layout.
+- Whether inline cards should be able to trigger plans (I said no: plans from a card go
+  through the same approval sheet, and inline cards only link).
+
+### What should be done in the future
+- Port `dock.jsx` behaviour tests first (12 operation cases) before touching the code.
+
+### Code review instructions
+- Compare design-doc 02 §2.1–2.5 against the cited line ranges in the archive; the
+  claims are meant to be checkable one-by-one.
+
+### Technical details
+- Archive: `/home/manuel/Downloads/form-skate-workbench-full.zip`, no vendoring (see
+  `sources/01-form-skate-workbench-provenance.md` for the rationale).
+
+---
+
+## Step 6: Design the tile/UI DSL and write intern guide 02 + the DSL reference
+
+The design question was how a model can safely produce UI. The answer has three parts: a
+versioned, bounded **spec** (JSON only, every number bound to a query), a **registry** of
+block kinds each carrying a `DocNode` (so the same docs feed the UI, autocomplete and the
+model), and a **two-path creation model** — fenced blocks for "look at this now", tile
+documents for "keep this".
+
+### Prompt Context
+**User prompt (verbatim):** see Step 5.
+**Assistant interpretation:** Write the second guide with prose, bullets, pseudocode,
+diagrams, API and file references; make it intern-ready.
+
+**Inferred user intent:** A buildable blueprint for the generative-UI half of the app,
+consistent with guide 01.
+
+**Commit (code):** the commit that follows this step (see the ticket log).
+
+### What I did
+- `design-doc/02-intern-guide-the-workbench-layout-tiles-and-generative-ui.md`: 13
+  sections + 3 appendices — the reference anatomy, what to copy/change, the layout model
+  (types, tree drawing, persistence as a document, parking, focus requests), the Tile DSL
+  (principles, shape, bindings, 16 block kinds, formats/tones, refresh, validation codes),
+  the rendering pipeline, reports, agent creation (authority, API, prompt, revert), inline
+  chat (fences, links, streaming), fragments, phases P4.5–P9, tests, risks, references.
+- `reference/02-tile-ui-dsl-reference.md`: the normative spec — layout invariants, every
+  block field with caps, bind forms, selector grammar, format/tone vocabularies,
+  validation codes with message skeletons, the `ncdu:` link table, inline fence rules, the
+  `DocNode` contract for specs, fragment rules.
+
+### Why
+- Splitting "teach" (guide) from "look up" (reference) worked for the query API; the same
+  split works here, and the reference doubles as the source for `ui.specDoc()`.
+
+### What worked
+- Making `bind` mandatory turned out to be the design's spine: it forces every visible
+  number to have a query, which gives explanation, caching, and citation for free.
+
+### What didn't work
+- A first draft let blocks choose x/y automatically like the reference's `ResultTable`.
+  That guesses wrong on mixed row types, so charts now take an explicit `map`.
+
+### What I learned
+- The 16,000-character tool-result cap and the 5 s turn limit push in the same direction
+  as good UI design: aggregate server-side, cap rows, and show the query instead of the
+  data.
+
+### What was tricky to build
+- The inline path: a fence must render before the message finishes streaming, but must
+  never render a half-table. The resolution is a state machine over fences (skeleton →
+  parse → validate → hydrate by body hash).
+
+### What warrants a second pair of eyes
+- The `bad_template`/`{{row.field}}` grammar: it must stay a lookup, never grow into an
+  expression language.
+- Idempotent `ui.tile` (same title + same IR ⇒ update): convenient, but it means a model
+  can silently overwrite a tile it did not create. Confirm the ownership check.
+
+### What should be done in the future
+- Commit golden specs for the four tiles named in guide 02 §11 before P5.5.
+
+### Code review instructions
+- Read design-doc 02 §4–§8 with `reference/02` open beside it; every block kind in §4.4
+  must have a matching section in the reference, and every validation code in §4.7 must
+  exist in reference §7.
+
+### Technical details
+- Spec caps: 8 blocks, 64 KB, 2,000 rows, 200 inline rows, 2,000 treemap cells, 200 chart
+  points.
+
+---
+
+## Step 7: Bookkeeping, validation, commit and delivery
+
+Final pass: vocabulary, index, tasks, changelog, relations, frontmatter validation, doctor,
+commit, and the reMarkable upload of both guides.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 5.
+**Assistant interpretation:** Keep the ticket coherent and deliver the artifact.
+
+**Commit (code):** see the ticket log (two commits: guide 02 + reference 02; then
+bookkeeping if any file changes afterwards).
+
+### What I did
+- Added the `ui` topic to the vocabulary.
+- Recorded the reference archive's provenance in `sources/01-…` (no vendoring, nothing
+  outside this repo modified).
+- Updated `index.md`, `tasks.md`, `changelog.md`, and related files.
+- Validated frontmatter for every document and ran `docmgr doctor`.
+
+### Why
+- A ticket that an intern cannot navigate is not a deliverable.
+
+### What worked
+- `docmgr validate frontmatter` returned `Frontmatter OK` for design-doc 02, reference 02
+  and sources/01 on the first run.
+- `docmgr doctor --ticket NCDU-001` returned `All checks passed`.
+- `docmgr doc relate` and `docmgr changelog update` accepted the new files and notes.
+
+### What didn't work
+- The first `deep` index edit failed to apply (`Could not find edits[0]`) because the
+  frontmatter `Summary:` line had already been rewritten by docmgr (unquoted, no trailing
+  quotes). Re-read the file and matched the actual line. Evidence: the tool error
+  `Could not find edits[0] in …/index.md. The oldText must match exactly`.
+- My first cut of index.md's "Documents" list put long link text across two lines, which
+  breaks inline Markdown links in most renderers. Rewrote each entry as one line of link
+  plus one indented description line.
+
+### What was tricky to build
+- N/A.
+
+### What warrants a second pair of eyes
+- Whether guide 02's phases (P4.5–P9) should renumber guide 01's P5–P8, or stay as
+  inserted phases. I chose insertion to avoid invalidating guide 01's text.
+
+### What should be done in the future
+- Start P4.5 with the dock port and its 12 behaviour tests.
+
+### Code review instructions
+- `docmgr doctor --ticket NCDU-001`; read `index.md` first, then guide 02, then the
+  reference.
+
+### Technical details
+- Delivery: `remarquee upload bundle` of guide 02 + reference 02 to
+  `/ai/2026/12/12/ncdu-agent`.

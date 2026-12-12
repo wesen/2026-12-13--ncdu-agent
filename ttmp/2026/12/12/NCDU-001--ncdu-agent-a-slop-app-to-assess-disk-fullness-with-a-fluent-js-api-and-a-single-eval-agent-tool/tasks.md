@@ -12,3 +12,10 @@
 - [ ] P8: real-disk provider — hostfs slop module (deferred; design in guide §9) or sidecar fallback <!-- t:rxnm -->
 - [ ] Turn guide §6 examples into golden fixture tests <!-- t:9ggj -->
 - [ ] Decide the six container formats for truncated() and answer open questions in guide §11 <!-- t:978f -->
+- [ ] P4.5: dock shell — port dock.jsx tree/ops/normalize with parking, view registry, NEAR/LAYOUTS, layout document per viewer <!-- t:txl2 -->
+- [ ] P5: tile spec validator + Tile/Block renderer + first six block kinds + q.runMany <!-- t:magf -->
+- [ ] P5.5: remaining block kinds (tree, histogram, spark, timeline, treemap, verdicts, keyvals, query, actions) <!-- t:1hbv -->
+- [ ] P6: inline chat cards (stat/tile/query fences), ncdu: link dispatch, streaming guards <!-- t:6e18 -->
+- [ ] P7: agent tile creation — ui.tile/update/report in eval, actor tile.* actions, idempotent create, revert, prompt additions <!-- t:3mek -->
+- [ ] P8: block-kind fragments + spec editor autocomplete from DocNode + layout presets <!-- t:7fe6 -->
+- [ ] P9: hardening — golden specs, snapshot rendering, a11y, Playwright in the slop frame <!-- t:g6a4 -->

@@ -528,6 +528,11 @@ What we take, what we change:
 
 ### 3.7 The UI
 
+> **See guide 02.** The three panes sketched here are the *content*; the actual surface is a
+> dock of movable tiles with a versioned tile/UI DSL, so the agent can create views and
+> inline cards. `design-doc/02-intern-guide-the-workbench-layout-tiles-and-generative-ui.md`
+> replaces this section.
+
 Three panes, one shared runtime instance per pane **only where necessary**:
 
 1. **Navigator** — treemap path bar + sortable table (size, alloc, count, mtime,
@@ -1120,6 +1125,10 @@ Not the rows themselves — the agent can ask for them with `eval`.
 
 Each phase ends at a **visible feature**, not at a file. Commit at the end of each
 phase; do not accumulate.
+
+> **UI phases are in guide 02.** P4.5 (dock shell), P5 (tile spec + renderer), P5.5 (the rest
+> of the block kinds), P6 (inline chat cards), P7 (agent tile creation), P8 (block fragments),
+> P9 (hardening) slot in after P4 and run alongside P6–P8 of this list.
 
 ### P0 — Skeleton app that activates
 

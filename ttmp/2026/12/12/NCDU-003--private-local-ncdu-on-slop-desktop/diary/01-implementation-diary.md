@@ -1,0 +1,87 @@
+---
+Title: Implementation diary
+Ticket: NCDU-003
+Status: active
+Topics:
+    - slop
+    - filesystem
+    - disk-usage
+DocType: diary
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "Design checkpoint and next experiment"
+LastUpdated: 2026-12-12T18:15:00.615253548-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+# Implementation diary
+
+## 2026-12-12 · Design checkpoint
+
+Inspected the merged desktop mode and the fixture launcher. Local email login and automatic guest grants rule out sharing the fixture server. The next experiment should bring up an isolated desktop profile with hostfs still disabled.
+
+Implementation is pending. Record the first test result here, including the exact failure if it disagrees with this design.
+
+## Step 1: Check the baseline and publish the design
+
+I traced the existing actor, catalog and desktop login. The new guide follows a concrete directory through all three tickets. The design review exposed an ambiguity about directory position, so I added a child-directory call and paired YAML and grant examples.
+
+### Prompt Context
+
+**User prompt (verbatim):**
+
+Ok, create the 3 tickets in the appropriate repositories, and Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+
+
+The document is detailed, the design is clear, effective, simple, elegant. No backwards compatibility needed, you can refactor as much as needed to make this solid.
+
+Then, implement them step by step, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+
+After each ticket,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+ Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Assistant interpretation:** Deliver a private Desktop profile and the shared guide with tests and a technical report.
+
+**Inferred user intent:** Make real disk assessment usable while preserving the owner’s control over local data.
+
+### What I did
+
+Created three workspaces with docmgr and added scripts/01-index-proof.cjs.
+
+### Why
+
+Preserve a small reproducible baseline before changing the program.
+
+### What worked
+
+All ticket doctor checks passed. remarquee upload bundle returned OK: uploaded NCDU-003 Private Linux Disk Workbench.pdf -> /ai/2026/12/12/NCDU-003.
+
+### What didn't work
+
+node scripts/01-index-proof.cjs (using the ticket path from repository root) recorded [ [ '/demo', 1 ], [ '/demo/x', 2 ], [ '/demo/x/y', 2 ] ]. Root coverage was incorrect.
+
+### What I learned
+
+Batching array slices does not yield the actor transaction.
+
+### What was tricky to build
+
+The server grants by app while a scanner should run for only one instance.
+
+### What warrants a second pair of eyes
+
+Check that the private app never exposes fixture execution paths.
+
+### What should be done in the future
+
+Implement the platform module before wiring the real store.
+
+### Code review instructions
+
+Read design-doc/01 and run the script from section 1.
+
+### Technical details
+
+SQLite 3.53.1 returned 81920 raw, 73728 unique and 12288 allocated bytes.

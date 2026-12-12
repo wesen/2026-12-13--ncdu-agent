@@ -537,3 +537,95 @@ bookkeeping if any file changes afterwards).
   `/ai/2026/12/12/ncdu-agent`, result `OK: uploaded ncdu-agent guide 02 - layout, tiles,
   generative UI (NCDU-001).pdf -> /ai/2026/12/12/ncdu-agent` (cloud delivery; physical
   device sync not verified).
+
+---
+
+## Step 8: Implement P1/P2 — the fake provider, the index and the query compiler
+
+First implementation step: the part everything else stands on. A deterministic fixture
+generator, the ncdu-correct index builder, the SQL migrations, and an IR compiler that
+splits a pipeline into SQL (server) and JS (actor predicates), with an `explain()` that
+does not lie.
+
+### Prompt Context
+**User prompt (verbatim):** "Now implement, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)."
+
+**Assistant interpretation:** Build the app for real, committing at coherent milestones,
+and record each step in this diary.
+
+**Inferred user intent:** Working code with evidence, not more design.
+
+**Commit (code):** see the commit that follows this step.
+
+### What I did
+- `ncdu-app/package.json` — `node --test`, CommonJS.
+- `ncdu-app/lib/pure.js` — mulberry32 PRNG, Box-Muller normal, FNV-1a hash, canonical JSON.
+- `ncdu-app/lib/fmt.js` — one formatter (bytes/count/pct/ms/duration/date/ago/ratio).
+- `ncdu-app/lib/fake.js` — the fixture: spec in, entries out; log-normal sizes, pareto
+  mtimes, hardlink pairs, a 40 GiB sparse image, an EACCES directory, a symlink loop, and
+  seven named anomalies.
+- `ncdu-app/lib/index.js` — hardlink ownership, bottom-up directory rollup, dup_bytes,
+  partial-subtree propagation, stats.
+- `ncdu-app/sql/001_index.sql`, `002_results.sql`, `003_findings.sql` — the real schema.
+- `ncdu-app/lib/ir.js` — node constructors, structural id, validation with field lists.
+- `ncdu-app/lib/query.js` — `plan()` (SQL until the first JS op, then ops), `run()`,
+  `explain()`, `applyOps()`, field whitelists, parameter binding.
+- `ncdu-app/test/index.test.js` (8 tests), `test/query.test.js` (10), `test/helpers/db.js`
+  (real `node:sqlite` with the real migrations).
+
+### Why
+- The guide's rule was "the fake provider must fill the same rows the real one would", so
+  the tests run the migrations and the compiler against SQLite, not a mock.
+- Splitting SQL/JS in `plan()` was forced by two facts: predicates are JavaScript
+  (`pure()`), and the index lives behind SQL. Pretending otherwise would produce a
+  `where()` that silently fetches everything.
+
+### What worked
+- 18 tests pass on the first full run after four small fixes; the fixture produces 1,094
+  files with a plausible size spread and all seven anomalies present.
+
+### What didn't work
+- `sql/003_findings.sql` failed to load: `Error: near "TEXT": syntax error`. Cause:
+  `check` is an SQLite keyword, so `check TEXT NOT NULL` parses as a CHECK constraint.
+  Fixed by renaming the column to `check_id`.
+- `dirs` queries threw `SQL logic error`: `fs_dirs` had no `name` column but `DIR_COLS`
+  selected one. Fixed by adding `name` to the table and populating it in the index.
+- `files()` returned 1,095 rows against `stats.nfiles = 1,094`: the EACCES *directory* is
+  also a row in `fs_entries` (by design), so `files()`/`tree()` now carry
+  `kind <> 'dir'`.
+- `explain()` claimed `scanned >= matched` while counting a limit-wrapped plan, so it
+  undercounted. Rewrote it to count the source, the matched set and the result separately;
+  a JS predicate now yields `rows: null` with `rowsUpper` and `exact: false` instead of a
+  number it cannot know.
+
+### What I learned
+- The 5 s turn limit and the honesty rule both point at the same design: `explain()` has
+  to distinguish *scanned*, *matched*, *exact* and *upper bound*, because a JS predicate
+  makes the result count unknowable without running it.
+
+### What was tricky to build
+- Directory rollup order: files add into their directory, then directories are folded
+  deepest-first, and only then is `scanned=2` propagated upward. Doing the propagation in
+  the same pass as the fold gave parents the wrong state.
+
+### What warrants a second pair of eyes
+- `whereJs`: a `pure()` predicate is evaluated with `new Function` **in the actor**, over
+  up to 250k rows, inside a 5 s turn. That is a deliberate trust decision (the predicate
+  is app-owner code, not third-party), but it is the one place a slow predicate can eat a
+  turn.
+- The `under`/`like` string escaping in `applyOps` for the JS fallback.
+
+### What should be done in the future
+- Add a `scan.*` action layer (P1 remainder) and a `q.runMany` batcher (P2 remainder)
+  before the UI needs them.
+
+### Code review instructions
+- `cd ncdu-app && node --test 'test/*.test.js'` → 18 pass.
+- Read `lib/index.js` with the four rules at the top of the file next to the tests that
+  assert them; read `lib/query.js` `plan()` bottom-up (it returns the *inner* plan first).
+
+### Technical details
+- Fixture: seed 42 → 1,094 files; the EACCES dir is `/home/manuel/code/private`; sparse
+  file `/home/manuel/Downloads/disk-000.img` (40 GiB apparent, 512 MiB allocated).
+- `explain()` returns `{rows, rowsUpper, exact, matched, scanned, bytes, filteredInJs,
+  jsOps, plan[], sql}`.

@@ -1,0 +1,11 @@
+{
+  "name": "ncdu-agent-app",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Disk-usage assessment app for slop: cached index, fluent JS API, eval() agent, tile UI.",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test test/",
+    "check": "node --test test/ && node scripts/lint-specs.js"
+  }
+}

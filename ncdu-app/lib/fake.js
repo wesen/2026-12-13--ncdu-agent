@@ -160,7 +160,7 @@
         e = mkEntry(parent, stem, (KINDS[KIND_BY_EXT[ext]] ? KIND_BY_EXT[ext] : 'binary'), { ext: ext });
       }
       e.kind = a.kind || e.kind;
-      if (a.patch) Object.keys(a.patch).forEach(function (k) { if (k !== 'truncated' && k !== 'badTrailer' && k !== 'noEof' && k !== 'extMismatch') e[k] = a.patch[k]; });
+      if (a.patch) Object.keys(a.patch).forEach(function (k) { if (k !== 'truncated' && k !== 'badTrailer' && k !== 'noEof' && k !== 'extMismatch') e[k] = Math.round(a.patch[k]); });
       e.alloc = e.size === 0 ? 0 : roundBlock(e.size);
       anomalies.push({ path: path, kind: a.kind, patch: a.patch || {} });
     });

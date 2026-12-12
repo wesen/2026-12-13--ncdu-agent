@@ -1,0 +1,20 @@
+{
+  "title": "ncdu-agent",
+  "type": "ncdu",
+  "page": "index.html",
+  "actor": "actor.js",
+  "capabilities": {
+    "db": {
+      "rules": [
+        { "path": "tiles", "read": "view", "write": "admin" },
+        { "path": "layout/{self}", "read": "self", "write": "self" },
+        { "path": "views", "read": "view", "write": "interact" },
+        { "path": "docs", "read": "view", "write": "admin" }
+      ]
+    },
+    "user": { "scopes": ["profile"] },
+    "sample": {},
+    "agent": {},
+    "downloads": true
+  }
+}

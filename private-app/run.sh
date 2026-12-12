@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Dedicated Slop Desktop development profile. The fixture launcher is independent.
+set -euo pipefail
+umask 077
+here=$(cd "$(dirname "$0")" && pwd -P)
+slop=$(cd "$here/../../slop-worktrees/ncdu-hostfs" && pwd -P)
+state="$here/state"
+session=ncdu-private
+port=18320
+server="http://slop.localhost:$port"
+unset SLOP_TOKEN SLOP_DESKTOP_SECRET
+export SLOP_CONFIG="$state/client.yml" SLOP_CREDENTIALS="$state/login.json" SLOP_SERVER="$server"
+export NO_PROXY='*' no_proxy='*'
+cd "$slop"
+cli() { go run -tags sqlite_fts5 ./cmd/slop --server "$server" "$@"; }
+fail() { echo "$*" >&2; exit 1; }
+launch() {
+  tmux new-session -d -s "$session" bash "$here/run.sh" _serve "$1"
+  echo "Starting in tmux session $session"
+  until [[ -f $state/ready ]]; do
+    tmux has-session -t "=$session" 2>/dev/null || fail "Startup failed. Inspect $state/start.log"
+    sleep 1
+  done
+  echo "Open file://$state/login.html within two minutes. Keep that one-time link private."
+}
+case "${1:-}" in
+  start)
+    [[ $# = 2 ]] || fail 'start requires an absolute directory'
+    [[ ! -e $state ]] || fail 'Existing profile. Use restart or retire the profile explicitly.'
+    python3 - "$2" "$state" "$port" <<'PY'
+import json, os, sys
+root, profile, port = sys.argv[1:]
+if not os.path.isabs(root) or os.path.realpath(root) != root or root == '/' or not os.path.isdir(root):
+    sys.exit('Choose a canonical absolute directory without symlinks')
+if os.path.commonpath([root,profile]) in (root,profile):
+    sys.exit('Keep the scan and the profile separate')
+st=os.stat(root)
+os.mkdir(profile,0o700)
+config=dict(listen='127.0.0.1:'+port,data=profile+'/data',desktop=dict(owner_email='owner@desktop.local'),
+            actors=dict(hostfs=dict(root=f"lab-{st.st_dev}-{st.st_ino}",path=root)),eval=dict(access='admins'))
+with open(profile+'/server.yaml','x') as f: json.dump(config,f)
+PY
+    pnpm --dir "$here" install --prefer-offline --frozen-lockfile
+    pnpm --dir "$here" build
+    bundle="$state/bundle"
+    mkdir -p "$bundle"/{lib,ui,sql}
+    cp "$here"/{actor.js,index.html,style.css,app.json,dist/main.js} "$bundle/"
+    app="$here/../ncdu-app"
+    cp "$app"/lib/{disk,query,ir,pure,fmt}.js "$bundle/lib/"
+    cp "$app"/ui/treemap.js "$bundle/ui/"
+    cp "$app"/sql/00{1_index,4_walk}.sql "$bundle/sql/"
+    launch fresh ;;
+  restart)
+    [[ -f $state/installed ]] || fail 'No installed profile'
+    [[ ! -f $state/server.pid && ! -f $state/ready ]] || fail 'Stop the existing session first'
+    launch resume ;;
+  _serve)
+    exec >>"$state/start.log" 2>&1
+    label=$(python3 - "$state/server.yaml" <<'PY'
+import json,os,sys
+c=json.load(open(sys.argv[1]))['actors']['hostfs']
+s=os.stat(c['path'])
+if c['root']!=f"lab-{s.st_dev}-{s.st_ino}": sys.exit('Directory identity changed')
+print(c['root'])
+PY
+)
+    secret=$(openssl rand -hex 32)
+    SLOP_DESKTOP_SECRET="$secret" go run -tags sqlite_fts5 ./cmd/slop serve --config "$state/server.yaml" --pidfile "$state/server.pid" &
+    child=$!
+    cleanup() {
+      if kill -0 "$child" 2>/dev/null && [[ -f $state/server.pid ]]; then
+        kill -TERM "$(cat "$state/server.pid")" 2>/dev/null || true
+      fi
+      wait "$child" 2>/dev/null || true
+      rm -f "$state/ready" "$state/login.html"
+    }
+    trap cleanup EXIT
+    trap 'exit 0' TERM INT HUP
+    until [[ -s $state/server.pid ]]; do kill -0 "$child" || exit 1; sleep 1; done
+    if [[ $2 = fresh ]]; then
+      SLOP_DESKTOP_SECRET="$secret" cli auth desktop --remote '' >/dev/null
+      cli store new ncdu >/dev/null
+      cli push "$state/bundle" --store ncdu
+      cli store new ncdu1 --app ncdu --type ncdu >/dev/null
+      cli mount set "apps.localhost:$port" /ncdu ncdu1 >/dev/null
+      cli app status ncdu1 -o json | python3 -c 'import sys,json; s=json.load(sys.stdin);sys.exit(0 if s["n"]==1 and not s["broken"] else str(s))'
+      cli app trust ncdu hostfs --config "{\"store\":\"ncdu1\",\"version\":1,\"root\":\"$label\"}" >/dev/null
+      touch "$state/installed"
+    fi
+    cli call ncdu1 scan.status '{}' >/dev/null
+    # Pass the freshly generated launch secret on stdin, never on a command line.
+    printf '%s' "$secret" | python3 - "$port" 3<&0 <<'PY' > "$state/login.html"
+import http.client,html,json,sys
+port=int(sys.argv[1])
+conn=http.client.HTTPConnection('127.0.0.1',port)
+conn.request('POST','/auth/desktop/handoff',json.dumps({'return':'/'}),
+             {'Host':f'slop.localhost:{port}','Authorization':'Desktop '+open(3).read(),'Content-Type':'application/json'})
+result=conn.getresponse()
+if result.status!=200: sys.exit('Desktop sign-in failed')
+url=json.load(result)['url']
+if not url.startswith(f'http://slop.localhost:{port}/auth/desktop/callback?'): sys.exit('Invalid sign-in destination')
+print('<meta name="referrer" content="no-referrer"><h1>Private disk usage</h1>')
+print('<p><a target="_blank" rel="noreferrer" href="'+html.escape(url)+'">1. Sign in as owner</a> in a new tab. Return here after sign-in.</p>')
+print(f'<a href="http://apps.localhost:{port}/_site/login?return=/ncdu">2. Open disk usage</a>')
+PY
+    unset secret
+    touch "$state/ready"
+    wait "$child" ;;
+  cli) shift; [[ -f $state/ready ]] || fail 'Server is not ready'; cli "$@" ;;
+  stop)
+    tmux has-session -t "=$session" || fail 'No session'
+    [[ -f $state/ready ]] || fail 'Startup still in progress'
+    kill -TERM "$(cat "$state/server.pid")"
+    while tmux has-session -t "=$session" 2>/dev/null; do sleep 1; done ;;
+  purge)
+    [[ ${2:-} = --confirm-private-profile ]] || fail 'Purge removes the private index and credentials. Pass --confirm-private-profile to proceed.'
+    if tmux has-session -t "=$session" 2>/dev/null || [[ -e $state/server.pid ]]; then fail 'Stop the private server first'; fi
+    # Fixed path only. Never remove any location taken from the scanned tree.
+    python3 - "$state" <<'PY'
+from pathlib import Path
+import shutil,sys
+p=Path(sys.argv[1])
+if p.is_symlink() or not (p/'server.yaml').is_file() or not shutil.rmtree.avoids_symlink_attacks:
+    sys.exit('Expected an isolated private profile')
+shutil.rmtree(p)
+PY
+    ;;
+  *) fail 'Use start /absolute/directory, stop, restart or cli <slop command>' ;;
+esac

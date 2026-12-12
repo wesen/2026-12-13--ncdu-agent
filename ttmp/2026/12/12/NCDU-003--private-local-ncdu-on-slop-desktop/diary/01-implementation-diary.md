@@ -85,3 +85,55 @@ Read design-doc/01 and run the script from section 1.
 ### Technical details
 
 SQLite 3.53.1 returned 81920 raw, 73728 unique and 12288 allocated bytes.
+
+## Step 2: Exercise Desktop authentication and a real scan
+
+I launched the worktree through tmux and indexed a disposable tree on Linux. An independently computed set of device and inode pairs matched the published totals. No personal directories were scanned.
+
+### Prompt Context
+
+**User prompt ** See Step 1.
+
+**Assistant interpretation:** Deliver a private Desktop profile and the shared guide with tests and a technical report.
+
+**Inferred user intent:** Make real disk assessment usable while preserving the owner’s control over local data.
+
+### What I did
+
+Added private-app/run.sh, smoke.py, check-login.py and check-ui.cjs. Ran the start, stop, restart, untrust and purge operations.
+
+### Why
+
+The original local-up grants guests and enables a passwordless login. The new profile binds loopback, stages named files and passes a freshly generated launch secret to Desktop mode.
+
+### What worked
+
+The first manual scan returned 65542 apparent bytes, 4096 allocated, 4096 duplicate allocation, eight observations and partial coverage. The HTTP test observed 401 before login, 303 on first use, 400 on replay and 200 for the owner view.
+
+### What didn't work
+
+Browser discovery returned “No browser is available” and a subsequent list returned []. Used an HTTP integration test and a separate DOM test. During script generation zsh reported “parse error near `;;'” because two heredocs used the same delimiter. Regenerated with distinct delimiters. git add for the design initially reported “fatal: Unable to create '/home/manuel/code/wesen/2026-12-13--ncdu-agent/.git/index.lock': Read-only file system”. The approved Git invocation succeeded after removing a trailing blank line flagged by git diff --cached --check.
+
+### What I learned
+
+Desktop owner login and a live site use separate HTTP exchanges. A callback replay must not create a second session.
+
+### What was tricky to build
+
+The private login link lives in an owner-only file. The launcher redirects secret input through a file descriptor and waits for the new server’s pidfile. No existing listener is trusted.
+
+### What warrants a second pair of eyes
+
+The DOM test uses a controlled bridge and the HTTP test opens a real live view. No full browser interaction was available.
+
+### What should be done in the future
+
+Recheck the sign-in links in a graphical session. Keep the real-data workflow separate from the fixture.
+
+### Code review instructions
+
+Run python3 private-app/smoke.py as an ordinary user without an installed state directory. Check the exact staging list and the trust config.
+
+### Technical details
+
+Snapshot 1, store ncdu1, root label derived from device and inode. After withdrawal scan.start returned “error: actor_error: Error: hostfs grant unavailable at start (lib/disk.js:60:22(10))” while generation 1 remained readable.

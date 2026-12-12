@@ -15,6 +15,7 @@
     "typescript": "^7.0.2"
   },
   "devDependencies": {
+    "jsdom": "^31.0.1",
     "prettier": "^3.9.6"
   }
 }

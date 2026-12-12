@@ -84,14 +84,25 @@ page runtime, agent, store and verb table stay as they are.
 
 ## Status
 
-Current status: **active** — design complete (engine + UI) and reviewed-ready;
-implementation not started. Next: P0 (app skeleton), P1 (fake provider + index), and
-P4.5 (dock shell) can start in parallel.
+Current status: **active** — **implemented and running**. `ncdu-app/` is a working slop
+app: the fake provider seeds a 1,094-file / 117 GB generation, the query API and its
+cache are live, the dock renders, the eval sandbox answers, `ui.tile(...)` docks a
+generated tile, and inline chat cards hydrate. 64 node tests pass.
 
-Open questions for the human (guide 01 §11, guide 02 §12): trash as the only destructive
-verb; one store vs two; which six container formats get `truncated()` in P6; whether
-`normalize` parking is acceptable as a change to the reference behaviour; whether an
-idempotent `ui.tile` may overwrite a tile the same person created by hand.
+Deployed for verification at `https://apps.slop.yolo.scapegoat.dev/ncdu` (stores
+`ncdudata` / `ncdu1`), guest granted `view` + `interact`. Screenshot:
+`ncdu-app/docs/screenshots/01-workbench.png`.
+
+Not done yet: the real agent conversation (needs a model + LLM budget), duplicate
+detection, a plan that actually moves bytes, block-kind fragments, and the Playwright
+suite. See `tasks.md`.
+
+Open questions for the human: trash as the only destructive verb; which six container
+formats get `truncated()` next; whether an idempotent `ui.tile` (same owner + title →
+update) may overwrite a tile a person made by hand.
+
+Answered by building it (guide 02 §14): a per-person document is `layout/{self}`, guests
+cannot write one (localStorage fallback), and the visitor id comes from `user.me()`.
 
 ## Topics
 

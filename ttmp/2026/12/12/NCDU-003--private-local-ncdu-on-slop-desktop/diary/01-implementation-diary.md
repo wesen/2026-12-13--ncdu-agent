@@ -383,3 +383,55 @@ Review web/runtime/src/agent.ts and web/runtime/test/agent.test.ts in PR 69, the
 ### Technical details
 
 The end test allows one CSS pixel for fractional scrollTop and rounded height readings. The transcript observer follows asynchronous tile growth only while pinned. Expand uses fixed positioning within the app frame. Stop aborts the send and declines pending decisions.
+
+## Step 7: Match the Desktop owner's unlimited grant
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> it says i'm the owner, but that i am out of tokens. owners (i.e., just me, on desktop) should have illimited tokens.
+
+**Assistant interpretation** Remove the owner's Slop budget and keep the change across Pi setup.
+
+**Inferred user intent** Use the local agent without an artificial monthly cap.
+
+### What I did
+
+Compared the private launcher to desktop/src/main/auth.ts in Slop. Changed the live owner row with the same budget-free grant that Desktop uses, and updated enable-pi to match.
+
+### Why
+
+The private launcher inherited a 500,000 token demo cap. An individual LLM row overrides the unlimited admin group.
+
+### What worked
+
+The owner had 386,835 tokens used before the change. The new row returned allowed true and remaining null. A synthetic medium request returned OK from Lunaroute DeepSeek 4.1 Flash. The ledger then recorded 386,885 used with unlimited remaining.
+
+### What didn't work
+
+The reported failure was not reproduced. The original row still showed 113,165 remaining when checked.
+
+### What I learned
+
+Slop reserves a round's estimated input and output before settling usage. Unlimited monthly usage leaves context and provider limits in effect.
+
+### What was tricky to build
+
+Omitting the budget removes the cap. A zero budget would block all spending.
+
+### What warrants a second pair of eyes
+
+Only the owner's individual grant changed. Charges at the configured provider can continue to accrue.
+
+### What should be done in the future
+
+If a long conversation still fails, check the exact provider or session error.
+
+### Code review instructions
+
+Compare the enable-pi branch with Desktop's grantLLM and check the live llm usage result.
+
+### Technical details
+
+No restart, counter reset, rescan or group policy change was necessary.

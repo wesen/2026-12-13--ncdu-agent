@@ -87,7 +87,8 @@ PYCONFIG
     "$here/run.sh" stop
     "$here/run.sh" restart
     cli policy set ncdu sample @member on >/dev/null
-    cli llm set owner@desktop.local on --budget 500000 >/dev/null ;;
+    # Match Slop Desktop's grantLLM. Omitting --budget grants unlimited usage.
+    cli llm set owner@desktop.local on >/dev/null ;;
   deploy)
     [[ -f $state/ready ]] || fail 'Server is not ready'
     check_root

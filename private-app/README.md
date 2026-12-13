@@ -71,8 +71,11 @@ without a provider. Enter these commands separately in Agent with Ctrl+Enter.
 
 To opt into external chat, use `./run.sh enable-pi` on the running profile.
 It restarts Slop with Pi's Lunaroute DeepSeek 4.1 Flash, enables the sample
-policy for members and sets the Desktop owner's monthly token budget to
-500,000, following the fixture launcher. Keep this profile owner-only.
+policy for members and grants only the Desktop owner unlimited monthly
+Slop tokens. Provider charges and context limits still apply. Keep this
+profile owner-only. To verify, run
+`./run.sh cli llm usage owner@desktop.local -o json` and check that
+`allowed` is true and `remaining` is null.
 The four effort settings open separate Slop conversations. Medium is the
 default. The complex tier supplies xhigh. Changing settings requires a restart.
 

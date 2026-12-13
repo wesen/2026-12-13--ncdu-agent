@@ -25,9 +25,16 @@ function fixture() {
   return {db, index, send};
 }
 
-const header = {v:1, id:'a'.repeat(32), source:'pc'};
-const file = (path,mtime) => ({path:'/demo/'+path,size:1,alloc:1,mtime,nlink:1});
-const dir = (path,nfiles,ndirs) => ({path:'/demo'+path,nfiles,ndirs,bytes:nfiles,alloc:nfiles,dup_bytes:0,scanned:1});
+const header = {v:2, id:'a'.repeat(32), source:'pc'};
+const file = (path,mtime) => {
+  const at = path.lastIndexOf('/');
+  return [at < 0 ? '/demo' : '/demo/' + path.slice(0,at),path.slice(at+1),'',1,1,mtime,1];
+};
+const dir = (path,nfiles,ndirs,scanned=1) => {
+  const at = path.lastIndexOf('/');
+  return [path ? '/demo'+path.slice(0,at) : null,path ? path.slice(at+1) : 'demo',
+    path.split('/').length-1,nfiles,nfiles,nfiles,ndirs,0,scanned];
+};
 
 test('authorized immutable uploads, retry receipts and publication order', () => {
   const {db,index,send} = fixture();
@@ -37,7 +44,7 @@ test('authorized immutable uploads, retry receipts and publication order', () =>
   assert.throws(() => send('get',null,'other'), /unknown/);
   const files = {batch:0,rows:[file('a',1)]};
   assert.throws(() => send('files',{...files,batch:1}), /expected batch/);
-  assert.throws(() => send('files',{batch:0,rows:[file('../private',1)]}), /path/);
+  assert.throws(() => send('files',{batch:0,rows:[file('../private',1)]}), /invalid files/);
   assert.throws(() => send('files',{batch:0,rows:[file('a',1),file('a',2)]}), /UNIQUE/);
   assert.equal(send('get').next,0);
   assert.equal(send('files',files).files,1);
@@ -47,8 +54,8 @@ test('authorized immutable uploads, retry receipts and publication order', () =>
   assert.throws(() => send('files',{batch:0,rows:[file('a',2)]}), /changed/);
   const counts = {files:1,dirs:1,errors:1,batches:3};
   assert.throws(() => send('complete',counts), /counts/);
-  send('errors',{batch:1,rows:[{path:'/demo/b',err:'inaccessible'}]});
-  send('dirs',{batch:2,rows:[{...dir('',1,0),scanned:2}]});
+  send('errors',{batch:1,rows:[['/demo/b','inaccessible']]});
+  send('dirs',{batch:2,rows:[dir('',1,0,2)]});
   assert.equal(index.current(),0);
   const second = 'b'.repeat(32);
   send('open',{...header,id:second,source:'other'},'other');
@@ -70,6 +77,36 @@ test('authorized immutable uploads, retry receipts and publication order', () =>
     assert.equal(index.run(ir).source,'pc');
   }
   assert.throws(() => index.run(rt.source('pc').at(2).files().toIR()), /No completed/);
+  db.close();
+});
+
+test('SQL rejects a mixed batch atomically and enforces v2 row domains', () => {
+  const {db,send,index} = fixture();
+  assert.throws(() => send('open',{...header,v:1}), /version 2/);
+  send('open',header);
+  const valid = file('good',-1);
+  for (const [pos, bad] of [
+    [0,'/demo2'],[0,'/demo/..'],[0,'/demo/./x'],[0,'/demo//a'],[0,'/demo/'],
+    [0,null],[1,''],[1,'.'],[1,'..'],[1,'a/b'],[1,'x\0y'],[1,'\ud800'],
+    [2,'a.b'],[3,false],[3,'1'],[4,-1],[4,1.5],[5,2**53],[6,0],
+  ]) {
+    const row = file('bad',1);
+    row[pos] = bad;
+    assert.throws(() => send('files',{batch:0,rows:[valid,row]}), /invalid files|UTF-8/);
+  }
+  for (const row of [valid.slice(1),valid.concat(0),{},null]) {
+    assert.throws(() => send('files',{batch:0,rows:[valid,row]}));
+  }
+  assert.equal(db.prepare('SELECT count(*) AS n FROM fs_entries').get().n,0);
+  assert.equal(send('get').next,0);
+  assert.throws(() => send('dirs',{batch:0,rows:[['/demo','a',0,1,1,1,0,0,1]]}), /invalid dirs/);
+  assert.throws(() => send('errors',{batch:0,rows:[['/outside','inaccessible']]}), /invalid errors/);
+  assert.throws(() => send('files',{batch:true,rows:[valid]}), /numbered/);
+  assert.throws(() => send('files',{batch:0,rows:[]}), /numbered/);
+  send('files',{batch:0,rows:[valid,file('🌳\\ud800',1)]});
+  send('dirs',{batch:1,rows:[dir('',2,0)]});
+  send('complete',{batches:2,files:2,dirs:1,errors:0});
+  assert.equal(index.run({op:'files'}).rows.length,2);
   db.close();
 });
 

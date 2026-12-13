@@ -74,3 +74,55 @@ Inspect file.row and directory.row and run `go test -race ./...`. The next check
 ### Technical details
 
 Files contain parent, name, extension, size, allocation, mtime and link count. Directory depth counts slashes below /demo. A problem carries path and category.
+
+## Step 2: Execute raw batch validation and insertion in SQLite
+
+Following scanner checkpoint 70a3a04, I replaced the JavaScript row loop. SQL now projects the tuple fields, validates each record, and constructs the virtual path. The existing actor turn protects the batch, receipt and progress updates.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Execute raw batch validation and insertion in SQLite.
+
+**Inferred user intent:** Remove repeated interpretation and serialization from bulk imports, measure the result, and share a reproducible account.
+
+### What I did
+
+Used jsonb_each for typed rows and json_type to distinguish a boolean from an integer. Checked result.changes against the input array length. The scanner supplies extension metadata and directory depth.
+
+### Why
+
+One insert per batch already existed. Removing JSON object allocation and repeated path callbacks addresses the measured overhead without giving publishers direct SQL access.
+
+### What worked
+
+`cd ncdu-app && pnpm test` passed 69 tests. `python3 private-app/smoke.py` exercised Slop’s real module and returned Passed guest denial, source isolation, replay, queries, restart and retained result.
+
+### What didn't work
+
+The first `node --test --test-isolation=none test/disk.test.js` failed with `ReferenceError: tables is not defined`. The route factory still enumerated the removed table map. I changed it to Object.keys(inserts) and reran the tests.
+
+### What I learned
+
+Slop sql.run exposes changes. A filtered row therefore detects an invalid batch in constant extra application work.
+
+### What was tricky to build
+
+SQLite JSON can represent unpaired surrogates. The scanner sends literal UTF-8. The handler rejects surrogate escapes while allowing a literal backslash followed by ud800. Mixed-row rollback tests include this distinction.
+
+### What warrants a second pair of eyes
+
+The count check depends on the whole turn rolling back on failure. SQL field names and predicates are built only from fixed constants.
+
+### What should be done in the future
+
+Compare receiver timings, including secondary index build time. Recheck the mounted actor after adding strict json_valid.
+
+### Code review instructions
+
+Read ncdu-app/lib/ingest.js and test/disk.test.js. Follow check(result.changes === meta.n) before receipt insertion.
+
+### Technical details
+
+Opening and completion still use JSON.parse on small control messages. Each data POST passes the raw text to the envelope and bulk SQL statements. SHA-256 still covers route and exact body.

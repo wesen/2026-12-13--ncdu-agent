@@ -135,7 +135,7 @@
       };
       cmp.top = function (n) {
         guard.want('a positive number', n, 'top(n)', 'top(20)', function (v) { return guard.isNum(v) && v > 0; });
-        return next(ir.limit(ir.orderBy(node, 'size', 'desc'), Math.min(n, 5000)));
+        return next(ir.limit(ir.orderBy(node, IR.kindOfSource(node) === 'grouped' ? 'bytes' : 'size', 'desc'), Math.min(n, 5000)));
       };
       cmp.limit = function (n) {
         guard.want('a positive number', n, 'limit(n)', 'limit(50)', function (v) { return guard.isNum(v) && v > 0; });

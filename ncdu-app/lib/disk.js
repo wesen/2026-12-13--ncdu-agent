@@ -34,6 +34,9 @@ function scanner(sql, alarm, disk, time) {
       phase: g && g.note,
       walked: g ? g.walked : 0,
       totals: root,
+      files: root ? root.nfiles : 0,
+      dirs: root ? root.ndirs + 1 : 0,
+      bytes: root ? root.bytes : 0,
     };
   }
   function schedule(ctx, gen) {
@@ -260,7 +263,7 @@ function scanner(sql, alarm, disk, time) {
       await time.sleep(0);
     }
   }
-  function run(n) {
+  function prepare(n) {
     const gen = current();
     if (!gen) throw new Error('scan a directory first');
     // Bound depth before the generic validator follows the source chain.
@@ -268,6 +271,7 @@ function scanner(sql, alarm, disk, time) {
     for (let x = n; x; x = x.of) {
       if (
         ++depth > 25 ||
+        (['files', 'dirs', 'tree'].includes(x.op) && x.of) ||
         x.op === 'whereJs' ||
         (x.op === 'groupBy' && !['ext', 'kind', 'parent'].includes(x.key)) ||
         (x.op === 'limit' && !Number.isInteger(x.n))
@@ -279,12 +283,50 @@ function scanner(sql, alarm, disk, time) {
     const p = query.plan(n, gen);
     if (!p.sql || p.ops.length)
       throw new Error('only SQL operations are available');
+    return { gen, p };
+  }
+  function validate(n) {
+    prepare(n);
+    return [];
+  }
+  function describe(n, gen) {
+    let source = n;
+    while (source.of) source = source.of;
+    const totals = sql.one(
+      'SELECT nfiles,ndirs FROM fs_dirs WHERE gen=? AND path=?',
+      gen,
+      source.op === 'files' ? base : source.path,
+    );
+    const count = totals
+      ? source.op === 'dirs'
+        ? totals.ndirs + 1
+        : totals.nfiles
+      : null;
+    return Object.assign(query.explain(sql, gen, n, count), {
+      gen,
+      cache: 'none',
+    });
+  }
+  function explain(n) {
+    return describe(n, prepare(n).gen);
+  }
+  function run(n) {
+    const startTime = Date.now();
+    const { gen, p } = prepare(n);
     const rows = sql.all.apply(
       sql,
       ['SELECT * FROM (' + p.sql.sql + ') LIMIT 5000'].concat(p.sql.params),
     );
-    return { gen: gen, rows: rows };
+    const ex = describe(n, gen);
+    return {
+      gen,
+      rows,
+      total: ex.matched,
+      explain: ex,
+      cached: false,
+      ms: Date.now() - startTime,
+    };
   }
-  return { start: start, status: status, cancel: cancel, step: step, run: run };
+  return { start, status, cancel, step, current, run, explain, validate };
 }
-module.exports = { scanner: scanner };
+module.exports = { scanner };

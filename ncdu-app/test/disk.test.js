@@ -61,6 +61,11 @@ test('ownership across pages, deep partial and literal prefix', async () => {
     [st.totals.bytes, st.totals.alloc, st.totals.scanned, st.totals.nfiles],
     [81920, 20480, 2, 4],
   );
+  const top = x.index.run(ir.limit(ir.orderBy(ir.files(), 'size', 'desc'), 1));
+  assert.equal(top.total, 4);
+  assert.equal(top.rows.length, 1);
+  assert.equal(top.explain.rows, 1);
+  assert.equal(x.index.explain(ir.dirs('/demo/a_%')).matched, 2);
   assert.equal(x.index.run(ir.tree('/demo/a_%')).rows.length, 0);
   assert.equal(x.index.run(ir.dirs('/demo/a_%')).rows.length, 2);
   assert.throws(

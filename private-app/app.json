@@ -1,7 +1,29 @@
 {
-  "title": "Private disk usage",
+  "title": "ncdu-agent \u00b7 private disk",
   "type": "ncdu",
   "page": "index.html",
   "actor": "actor.js",
-  "capabilities": {"db": {"rules": []}}
+  "capabilities": {
+    "db": {
+      "rules": [
+        {
+          "path": "tiles",
+          "read": "admin",
+          "write": "admin"
+        },
+        {
+          "path": "layout/{self}",
+          "read": "self",
+          "write": "self"
+        }
+      ]
+    },
+    "user": {
+      "scopes": [
+        "profile"
+      ]
+    },
+    "sample": {},
+    "agent": {}
+  }
 }

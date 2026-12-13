@@ -30,19 +30,22 @@
   var ORDER_COLS = { path: 1, name: 1, parent: 1, ext: 1, kind: 1, size: 1, alloc: 1, mtime: 1, nlink: 1,
     depth: 1, nfiles: 1, ndirs: 1, dupBytes: 1, scanned: 1, bytes: 1, key: 1, files: 1 };
 
-  function srcSql(n, gen) {
-    if (n.op === 'files') return { sql: 'SELECT ' + ENTRY_COLS + " FROM fs_entries WHERE gen = ? AND kind <> 'dir' ORDER BY size DESC", params: [gen] };
-    if (n.op === 'tree') return { sql: 'SELECT ' + ENTRY_COLS + " FROM fs_entries WHERE gen = ? AND kind <> 'dir' AND (path = ? OR substr(path,1,length(?)) = ?) ORDER BY size DESC", params: [gen, n.path, n.path + '/', n.path + '/'] };
-    if (n.op === 'dirs') return { sql: 'SELECT ' + DIR_COLS + ' FROM fs_dirs WHERE gen = ? AND (path = ? OR substr(path,1,length(?)) = ?) ORDER BY bytes DESC', params: [gen, n.path, n.path + '/', n.path + '/'] };
+  // BINARY order puts the literal subtree prefix p + '/' immediately
+  // before p + '0'. Use that half-open interval with the (gen,path) index.
+  function srcSql(n, gen, unordered) {
+    var order = unordered ? '' : ' ORDER BY size DESC';
+    if (n.op === 'files') return { sql: 'SELECT ' + ENTRY_COLS + " FROM fs_entries WHERE gen = ? AND kind <> 'dir'" + order, params: [gen] };
+    if (n.op === 'tree') return { sql: 'SELECT ' + ENTRY_COLS + " FROM fs_entries WHERE gen = ? AND kind <> 'dir' AND (path = ? OR (path >= ? AND path < ?))" + order, params: [gen, n.path, n.path + '/', n.path + '0'] };
+    if (n.op === 'dirs') return { sql: 'SELECT ' + DIR_COLS + ' FROM fs_dirs WHERE gen = ? AND (path = ? OR (path >= ? AND path < ?))' + (unordered ? '' : ' ORDER BY bytes DESC'), params: [gen, n.path, n.path + '/', n.path + '0'] };
     return null;
   }
 
   // plan(n) → { sql: {sql, params} | null, ops: [ ... ] }  (ops apply innermost first)
-  function plan(n, gen) {
+  function plan(n, gen, unordered) {
     if (!n || typeof n !== 'object') throw new Error('not a component');
-    var base = srcSql(n, gen);
+    var base = srcSql(n, gen, unordered);
     if (base) return { sql: base, ops: [] };
-    var inner = plan(n.of, gen);
+    var inner = plan(n.of, gen, (unordered || n.op === 'groupBy') && n.op !== 'limit');
     switch (n.op) {
       case 'where': {
         if (inner.sql) {
@@ -57,7 +60,7 @@
             return { sql: { sql: 'SELECT * FROM (' + inner.sql.sql + ') WHERE ' + n.field + ' LIKE ?', params: inner.sql.params.concat([n.value]) }, ops: inner.ops };
           }
           if (n.cmp === 'under') {
-            return { sql: { sql: 'SELECT * FROM (' + inner.sql.sql + ') WHERE (path = ? OR substr(path,1,length(?)) = ?)', params: inner.sql.params.concat([n.value, n.value + '/', n.value + '/']) }, ops: inner.ops };
+            return { sql: { sql: 'SELECT * FROM (' + inner.sql.sql + ') WHERE (path = ? OR (path >= ? AND path < ?))', params: inner.sql.params.concat([n.value, n.value + '/', n.value + '0']) }, ops: inner.ops };
           }
         }
         return { sql: inner.sql, ops: inner.ops.concat([{ type: 'where', field: n.field, cmp: n.cmp, value: n.value }]) };
@@ -73,6 +76,7 @@
         return { sql: inner.sql, ops: inner.ops.concat([{ type: 'group', key: key }]) };
       }
       case 'orderBy': {
+        if (unordered) return inner;
         var col = ORDER_COLS[n.field] ? n.field : null;
         if (inner.sql && col && !inner.ops.length) {
           return { sql: { sql: 'SELECT * FROM (' + inner.sql.sql + ') ORDER BY ' + col + ' ' + (n.dir === 'asc' ? 'ASC' : 'DESC'), params: inner.sql.params }, ops: [] };
@@ -172,7 +176,7 @@
   //   scanned: rows the source produces (what the database reads)
   //   matched: rows after filters and folds, before a root limit
   //   rows:    rows the call returns
-  function explain(db, gen, n) {
+  function explain(db, gen, n, sourceCount) {
     function countRows(planSql) {
       if (!planSql) return 0;
       try { return db.one.apply(db, ['SELECT count(*) AS n FROM (' + planSql.sql + ')'].concat(planSql.params)).n; }
@@ -180,14 +184,16 @@
     }
     var src = null;
     walk(n, function (x) { if (!src && (x.op === 'files' || x.op === 'tree' || x.op === 'dirs')) src = x; });
-    var scanned = src ? countRows(srcSql(src, gen)) : 0;
+    // The completed disk rollup counts names, including hard links.
+    var scanned = sourceCount != null ? sourceCount : countRows(srcSql(src, gen, true));
     var noLimit = n.op === 'limit' ? n.of : n;
-    var pNoLimit = plan(noLimit, gen);
-    var matched = countRows(pNoLimit.sql);
+    // Sorting cannot change cardinality above the last limit.
+    while (noLimit.op === 'orderBy') noLimit = noLimit.of;
+    var matched = noLimit === src ? scanned : countRows(plan(noLimit, gen, true).sql);
     if (matched < 0) matched = scanned;
     var p = plan(n, gen);
     var exact = p.ops.length === 0;
-    var rows = exact ? countRows(p.sql) : null;
+    var rows = exact ? (n.op === 'limit' ? Math.min(matched, n.n) : matched) : null;
     if (exact && rows < 0) rows = matched;
     var limitAtRoot = n.op === 'limit' ? n.n : null;
     var ops = [];

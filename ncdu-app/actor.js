@@ -16,7 +16,7 @@ const alarm = use('alarm');
 const fake = require('./lib/fake.js');
 const indexing = require('./lib/index.js');
 const query = require('./lib/query.js');
-const spec = require('./lib/spec.js');
+const workbench = require('./lib/workbench.js');
 const irMod = require('./lib/ir.js');
 
 const BATCH = 200;            // rows per insert batch inside one turn
@@ -223,7 +223,7 @@ defineActor({
     ctx.log('seeded generation', gen, idx.stats.nfiles, 'files', idx.stats.bytes, 'bytes');
   },
 
-  actions: {
+  actions: Object.assign(workbench.actions(sql, db, currentGen, runIr, irMod.validate, 'view', 'interact'), {
     'scan.status': { requires: 'view', run(ctx) {
       const g = genState();
       if (!g) return { gen: 0, state: 'none' };
@@ -251,41 +251,6 @@ defineActor({
       return Object.assign({}, ex, { cache: hit ? 'hit' : 'miss', gen: gen });
     } },
 
-    // one round trip for a whole tile: dedupe identical IRs, bound the total work
-    'q.runMany': { requires: 'view', run(ctx, args) {
-      const binds = (args && args.binds) || [];
-      if (binds.length > 16) ctx.fail('invalid_argument', 'q.runMany takes at most 16 binds');
-      const out = [];
-      const t0 = Date.now();
-      for (const b of binds) {
-        try {
-          if (Date.now() - t0 > 3500) { out.push({ id: b.id, error: 'budget', message: 'this tile asked for more than one turn of work' }); continue; }
-          if (b.rows) { out.push({ id: b.id, rows: b.rows, total: b.rows.length, cached: false, ms: 0 }); continue; }
-          if ('value' in b) { out.push({ id: b.id, value: b.value, rows: [], total: 1, cached: false, ms: 0 }); continue; }
-          const ir = b.ir || (b.saved ? savedIr(b.saved) : null);
-          if (!ir) { out.push({ id: b.id, error: 'not_found', message: 'no query for ' + b.id }); continue; }
-          const r = runIr(ir);
-          out.push({ id: b.id, rows: r.rows, total: r.total, cached: r.cached, ms: r.ms, explain: r.explain });
-        } catch (e) {
-          out.push({ id: b.id, error: e.code || 'unavailable', message: e.message });
-        }
-      }
-      return { results: out };
-    } },
-
-    'q.save': { requires: 'interact', run(ctx, args) {
-      if (!args || !args.id || !args.ir) ctx.fail('invalid_argument', 'q.save wants { id, title, ir, doc? }');
-      const errs = irMod.validate(args.ir);
-      if (errs.length) ctx.fail('invalid_argument', 'invalid query: ' + errs.join('; '));
-      sql.run('INSERT OR REPLACE INTO saved_views(id, title, ir, doc, by, at) VALUES (?,?,?,?,?,?)',
-        args.id, args.title || args.id, JSON.stringify(args.ir), args.doc ? JSON.stringify(args.doc) : null, ctx.visitor.id, ctx.now);
-      return { id: args.id };
-    } },
-
-    'q.list': { requires: 'view', run() {
-      return sql.all('SELECT id, title, at, runs FROM saved_views ORDER BY at DESC');
-    } },
-
     'file.read': { requires: 'view', run(ctx, args) {
       const e = sql.one('SELECT * FROM fs_entries WHERE gen = ? AND path = ?', currentGen(), args.path);
       if (!e) ctx.fail('not_found', 'no ' + args.path + ' in the index');
@@ -310,60 +275,6 @@ defineActor({
         out.push({ path: p, verdict: v.verdict, checks: v.checks, bytesRead: v.bytesRead, id: id });
       }
       return { verdicts: out, bytesRead: out.reduce(function (s, v) { return s + v.bytesRead; }, 0) };
-    } },
-
-    'tile.create': { requires: 'interact', run(ctx, args) {
-      if (!args || !args.spec) ctx.fail('invalid_argument', 'tile.create wants { spec }');
-      const r = spec.validate(args.spec);
-      if (!r.ok) {
-        const first = r.issues.filter(function (i) { return i.severity === 'error'; })[0];
-        ctx.fail('invalid_argument', 'spec at ' + (first.path || '(root)') + ': ' + first.message + (first.fix ? ' — ' + first.fix : ''));
-      }
-      // idempotent by (owner, title): an eval that runs twice updates, never duplicates
-      const existing = db.collection('tiles').get().docs.filter(function (d) {
-        const t = d.data();
-        return t && t.by === ctx.visitor.id && t.title === r.spec.title;
-      })[0];
-      const id = args.id || (existing ? existing.id : String(r.spec.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '-' + ctx.now.toString(36).slice(-4));
-      r.spec.id = id;
-      r.spec.by = ctx.visitor.id;
-      r.spec.at = ctx.now;
-      db.doc('tiles/' + id).set(r.spec);
-      return { id: id, view: 'tile:' + id, gen: currentGen(), updated: !!existing, issues: r.issues.filter(function (i) { return i.severity === 'warn'; }) };
-    } },
-
-    'tile.update': { requires: 'interact', run(ctx, args) {
-      if (!args || !args.id) ctx.fail('invalid_argument', 'tile.update wants { id, patch }');
-      const doc = db.doc('tiles/' + args.id);
-      const cur = doc.get();
-      if (!cur.exists) ctx.fail('not_found', 'no tile ' + args.id);
-      const merged = Object.assign({}, cur.data(), args.patch || {});
-      const r = spec.validate(merged);
-      if (!r.ok) ctx.fail('invalid_argument', 'spec: ' + r.issues[0].message);
-      r.spec.id = args.id; r.spec.by = ctx.visitor.id; r.spec.at = ctx.now;
-      doc.set(r.spec);
-      return { id: args.id, view: 'tile:' + args.id };
-    } },
-
-    'tile.list': { requires: 'view', run(ctx) {
-      return db.collection('tiles').get().docs.map(function (d) {
-        const t = d.data() || {};
-        return { id: d.id, title: t.title, icon: t.icon, kind: t.kind || 'tile', blocks: (t.blocks || []).length, by: t.by, at: t.at };
-      }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
-    } },
-
-    'tile.delete': { requires: 'interact', run(ctx, args) {
-      const doc = db.doc('tiles/' + args.id);
-      const cur = doc.get();
-      if (!cur.exists) ctx.fail('not_found', 'no tile ' + args.id);
-      doc.delete();
-      return { id: args.id, deleted: true };
-    } },
-
-    'tile.get': { requires: 'view', run(ctx, args) {
-      const doc = db.doc('tiles/' + args.id);
-      const cur = doc.get();
-      return cur.exists ? cur.data() : null;
     } },
 
     'plan.create': { requires: 'interact', run(ctx, args) {
@@ -402,14 +313,9 @@ defineActor({
     'plan.list': { requires: 'view', run() {
       return sql.all('SELECT token, op, state, by, at, applied FROM plans ORDER BY at DESC LIMIT 50');
     } },
-  },
+  }),
 
   alarms: {
     'scan.step'(ctx, data) { return scanStep(ctx, data); },
   },
 });
-
-function savedIr(id) {
-  const r = sql.one('SELECT ir FROM saved_views WHERE id = ?', id);
-  return r ? JSON.parse(r.ir) : null;
-}

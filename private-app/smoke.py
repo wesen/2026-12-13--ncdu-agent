@@ -38,6 +38,8 @@ def expected(tree):
 
 def verify(tree):
     run(['python3', 'check-login.py'], check=True)
+    run(['./run.sh', 'login'], check=True)
+    run(['python3', 'check-login.py'], check=True)
     cli('call', 'ncdu1', 'scan.status', '{}', '--as', 'anonymous', denied='not_found')
     assert call('scan.start')['state'] == 'running'
     begin = time.monotonic()

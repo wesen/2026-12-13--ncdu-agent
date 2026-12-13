@@ -24,7 +24,16 @@ one directory that you are comfortable indexing.
 Open the printed local file in a dedicated browser profile within two
 minutes. Follow both links in order. The first signs in on the main host.
 Return to the local file and follow the second link to the live app. Click
-**Scan directory**. The visible root is always `/demo`. Only metadata is
+**Scan directory**. If you see “Open Slop Desktop to sign in” or the link
+has expired, use the following command in this directory. It renews the
+one-time link without interrupting the scan. Reopen the local file and
+follow both links in the same browser profile.
+
+```sh
+./run.sh login && xdg-open state/login.html
+```
+
+The visible root is always `/demo`. Only metadata is
 collected. Partial means at least one entry could not be included reliably.
 The directory table lists up to 5,000 folders and 5,000 other entries.
 Filtering applies to those rows. Directory totals cover the indexed subtree.

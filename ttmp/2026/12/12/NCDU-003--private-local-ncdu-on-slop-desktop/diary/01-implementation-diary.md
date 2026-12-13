@@ -203,3 +203,61 @@ The guide now includes deployment, the scheduling change and owner instructions.
 84b4162 · All integration assertions passed on the disposable Linux tree. The controlled DOM run rejected unexpected fetches and replayed the actual actor results. A connected graphical browser remained unavailable. Verified the go-go-parc push by comparing git ls-remote origin refs/heads/main with git rev-parse HEAD. Both returned c221e7fcacda39feaa3e700613609c70fdd518be, containing only the three project reports.
 
 Vault report prepared in Projects/2026/12/12/PROJECT REPORT - NCDU-003 - Running a private disk workbench under Slop Desktop authentication.md.
+
+## Step 4: Renew the owner sign-in without interrupting a scan
+
+The owner reached Slop's generic Desktop sign-in page after the launcher link expired. The server uses Desktop authentication without an Electron parent. I added an on-demand renewal command to the existing tmux supervisor so the owner can open a new link without restarting the server.
+
+### Prompt Context
+
+**User prompt (verbatim):** "how do I open slop desktop?"
+
+**User follow-up (verbatim):**
+
+> I get : Sign in to slop
+>
+> This is the server of Slop Desktop. Open Slop Desktop to sign in.
+
+**Assistant interpretation:** Restore the private workbench sign-in route.
+
+**Inferred user intent:** Use the already running instance, preserving its index.
+
+### What I did
+
+Added run.sh login and extended smoke.py to redeem the initial and renewed owner links independently.
+
+### Why
+
+The first script discarded its launch secret as soon as it created a link. An unrelated Electron process cannot obtain a handoff for this server. Retaining the per-launch value in the supervisor lets the original launcher perform the authorized Desktop exchange again.
+
+### What worked
+
+An isolated copy on port 18321 passed python3 -u smoke.py. Both sign-in sequences produced a 303 callback, a 400 on replay, and a 200 owner view. Guest denial, DOM rendering, restart, untrust and cleanup also passed.
+
+### What didn't work
+
+The original link expired after two minutes. The generic login form displayed “Open Slop Desktop to sign in.” A tmux display-message probe using an exact session target returned a blank pane PID. The list-panes equivalent returned the supervisor's PID.
+
+### What I learned
+
+An owner workflow must support renewing a one-time code for the lifetime of the server.
+
+### What was tricky to build
+
+USR1 interrupts Bash wait. A small signal experiment confirmed that the supervisor can wait again. The handler publishes login.html by rename so the browser cannot see a half-written file.
+
+### What warrants a second pair of eyes
+
+The tmux pane PID must match the current supervisor's ready marker before signaling. Only the owner's account should be able to read the profile. Do not log one-time links.
+
+### What should be done in the future
+
+Check the two-link experience in an interactive browser.
+
+### Code review instructions
+
+Read the login and _serve cases in private-app/run.sh. Run private-app/smoke.py with no existing profile.
+
+### Technical details
+
+The supervisor keeps the secret in a shell variable. The exchange uses standard input, a loopback connection and the existing Desktop endpoint. The login command returns only the local file path.

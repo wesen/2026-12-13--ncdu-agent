@@ -72,7 +72,7 @@ PY
         kill -TERM "$(cat "$state/server.pid")" 2>/dev/null || true
       fi
       wait "$child" 2>/dev/null || true
-      rm -f "$state/ready" "$state/login.html"
+      rm -f "$state/ready" "$state/login.html" "$state/login.tmp"
     }
     trap cleanup EXIT
     trap 'exit 0' TERM INT HUP
@@ -88,8 +88,12 @@ PY
       touch "$state/installed"
     fi
     cli call ncdu1 scan.status '{}' >/dev/null
+    # Keep the launch secret only in this supervisor's memory. USR1
+    # interrupts Bash wait, so resume waiting after each handoff.
+    refresh_login() {
+      [[ -s $state/server.pid ]] && kill -0 "$child" || return 1
     # Pass the freshly generated launch secret on stdin, never on a command line.
-    printf '%s' "$secret" | python3 - "$port" 3<&0 <<'PY' > "$state/login.html"
+    printf '%s' "$secret" | python3 - "$port" 3<&0 <<'PY' > "$state/login.tmp" || return 1
 import http.client,html,json,sys
 port=int(sys.argv[1])
 conn=http.client.HTTPConnection('127.0.0.1',port)
@@ -103,9 +107,29 @@ print('<meta name="referrer" content="no-referrer"><h1>Private disk usage</h1>')
 print('<p><a target="_blank" rel="noreferrer" href="'+html.escape(url)+'">1. Sign in as owner</a> in a new tab. Return here after sign-in.</p>')
 print(f'<a href="http://apps.localhost:{port}/_site/login?return=/ncdu">2. Open disk usage</a>')
 PY
-    unset secret
-    touch "$state/ready"
-    wait "$child" ;;
+      mv "$state/login.tmp" "$state/login.html"
+    }
+    refresh_login
+    trap 'refresh_login || echo "Could not refresh owner login" >&2' USR1
+    echo "$$" > "$state/ready"
+    while kill -0 "$child" 2>/dev/null; do
+      wait "$child" || true
+    done ;;
+  login)
+    [[ -s $state/ready ]] || fail 'Restart once to enable login renewal'
+    supervisor=$(tmux list-panes -t "=$session" -F '#{pane_pid}')
+    [[ $supervisor = "$(cat "$state/ready")" ]] || fail 'Private supervisor mismatch'
+    old=$(stat -c %i "$state/login.html")
+    kill -USR1 "$supervisor"
+    # Bound the local handoff wait to avoid hanging on a failed server.
+    for ((i=0; i<100; i++)); do
+      if [[ $(stat -c %i "$state/login.html") != "$old" ]]; then
+        echo "Open file://$state/login.html within two minutes. Follow both links in order."
+        exit 0
+      fi
+      sleep 0.1
+    done
+    fail 'Login renewal failed. Inspect state/start.log' ;;
   cli) shift; [[ -f $state/ready ]] || fail 'Server is not ready'; cli "$@" ;;
   stop)
     tmux has-session -t "=$session" || fail 'No session'
@@ -125,5 +149,5 @@ if p.is_symlink() or not (p/'server.yaml').is_file() or not shutil.rmtree.avoids
 shutil.rmtree(p)
 PY
     ;;
-  *) fail 'Use start /absolute/directory, stop, restart or cli <slop command>' ;;
+  *) fail 'Use start /absolute/directory, login, stop, restart or cli <slop command>' ;;
 esac

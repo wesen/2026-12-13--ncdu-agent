@@ -14,6 +14,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      highlight.js:
+        specifier: ^11.12.0
+        version: 11.12.0
       html-to-pdfmake:
         specifier: 2.6.2
         version: 2.6.2
@@ -258,6 +261,10 @@ packages:
 
   fontkit@3.0.0:
     resolution: {integrity: sha512-sjSkmtEw6RYJcvEbd+LHHLp2HFDaXdAia2RTbaGcBu/5QaDhxz35249eH9G07E0PzrtlkPF9FYXHF6YXxcAa1w==}
+
+  highlight.js@11.12.0:
+    resolution: {integrity: sha512-nbfWpyRMcMrPMmDwJB+dhX/eiaPKtc2RB+0QZskqJ3WjRA/FDS0e9hZrx8EC/lbEv8gXy98FcDbNa/dspAaJMg==}
+    engines: {node: '>=12.0.0'}
 
   html-encoding-sniffer@7.0.0:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
@@ -567,6 +574,8 @@ snapshots:
       restructure: 3.0.2
       unicode-properties: 2.0.2
       unicode-trie: 3.0.0
+
+  highlight.js@11.12.0: {}
 
   html-encoding-sniffer@7.0.0(@noble/hashes@2.5.0):
     dependencies:

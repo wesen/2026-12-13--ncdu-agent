@@ -2,8 +2,52 @@
 (function (N) {
   var h = N.h;
 
-  function markdown(title, turns) {
-    var lines = ['# ' + title.replace(/[\r\n]/g, ' ')];
+  async function copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      N.bridge.toast('Copied to clipboard');
+    } catch (_) {
+      const area = h('textarea', {readOnly:true, 'aria-label':'Text to copy'});
+      area.value = text;
+      const dialog = h('dialog.copy-dialog', [
+        h('p','Clipboard unavailable. Select and copy the text manually.'),
+        area, h('button.btn', {onclick: () => dialog.remove()}, 'Close')
+      ]);
+      dialog.onclose = () => dialog.remove();
+      document.body.append(dialog);
+      if (dialog.showModal) dialog.showModal();
+      else dialog.open = true;
+      area.select();
+    }
+  }
+
+  function iso(value) {
+    if (!value) return null;
+    const ms = Number(value) || Date.parse(value);
+    return ms && Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+  }
+
+  function cleanTurn(t, round) {
+    const answer = t.answer && {...t.answer, parts: (t.answer.parts || []).map(p => {
+      const {executor, ...part} = p;
+      return part;
+    })};
+    return {round, question:t.question, answer};
+  }
+
+  function reference(meta, turn) {
+    const a = turn?.answer;
+    return ['Thread ' + meta.id, turn && 'round ' + turn.round,
+      a?.id && 'run ' + a.id,
+      turn?.question?.id && 'message ' + turn.question.id,
+      iso(a?.startedAt || turn?.question?.at || meta.updated || meta.created)]
+      .filter(Boolean).join(' · ');
+  }
+
+  function markdown(meta, turns) {
+    const lines = ['# ' + plain(meta.title), '', reference(meta),
+      'Created ' + (meta.created || 'unknown'), 'Updated ' + (meta.updated || 'unknown'),
+      'Effort ' + meta.effort, 'Exported ' + new Date().toISOString()];
     function section(name, value) {
       if (value == null || value === '') return;
       var text =
@@ -22,12 +66,19 @@
       );
     }
     turns.forEach(function (turn) {
+      lines.push('', '## Round ' + turn.round, '', reference(meta, turn));
       if (turn.question) section('You', turn.question.text);
       var a = turn.answer;
       if (!a) return;
+      lines.push('', [a.model, a.status, a.reason, a.truncated && 'partial',
+        iso(a.finishedAt) && 'Finished ' + iso(a.finishedAt)].filter(Boolean).join(' · '));
+      if (!a.parts.some(p => p.kind === 'text')) section('Agent', a.text);
       a.parts.forEach(function (p) {
         if (p.kind === 'tool') {
           section('Tool call', {
+            id: p.id,
+            started: iso(p.startedAt),
+            finished: iso(p.finishedAt),
             name: p.name,
             input: p.input,
             status: p.status,
@@ -180,6 +231,8 @@
         ['others', 'Close other tabs'],
         ['rename', 'Rename'],
         ['summary', 'Generate title & summary…'],
+        ['copy', 'Copy transcript'],
+        ['reference', 'Copy thread reference'],
         ['md', 'Save Markdown'],
         ['json', 'Save JSON'],
         ['refresh', 'Reload threads'],
@@ -196,7 +249,7 @@
     );
     const search = h('input', {
       type: 'search',
-      placeholder: 'Search titles and summaries',
+      placeholder: 'Search ID, title or summary',
       'aria-label': 'Search conversation history',
     });
     const closedOnly = h('input', { type: 'checkbox' });
@@ -240,6 +293,10 @@
         'Untitled'
       );
     }
+    function metadata() {
+      return active && {id:active.id, title:title(active), created:iso(active.created),
+        updated:iso(active.updated), effort:level(active)};
+    }
     function hideHistory() {
       history.hidden = true;
       N.clear(results);
@@ -247,7 +304,8 @@
     }
     function listHistory() {
       if (history.hidden) return;
-      const query = search.value.trim().toLowerCase();
+      const term = search.value.trim().toLowerCase();
+      const query = term.match(/^thread (\S+) · /)?.[1] || term;
       N.clear(results);
       const sorted = rows.slice().sort((a, b) => timestamp(b) - timestamp(a));
       for (const row of sorted) {
@@ -258,7 +316,7 @@
         const name = title(row);
         if (closedOnly.checked && !hidden) continue;
         if (
-          ![name, summary, row.title, descriptions.get(row.id)?.title]
+          ![row.id, name, summary, row.title, descriptions.get(row.id)?.title]
             .join(' ')
             .toLowerCase()
             .includes(query)
@@ -523,6 +581,7 @@
         id: opened.id,
         key: key,
         title: name,
+        created: opened.created || new Date().toISOString(),
         updated: new Date().toISOString(),
       };
       descriptions.set(active.id, describe([]));
@@ -654,28 +713,20 @@
       if (choice === 'rename' || choice === 'delete')
         return editThread(choice === 'delete');
       action(async function () {
-        var turns = await api.transcript(active.id);
-        var downloads = await window.claude.use('downloads');
+        const meta = metadata();
+        if (choice === 'reference') return copy(reference(meta));
+        const clean = (await api.transcript(active.id)).map((t,i) => cleanTurn(t, i+1));
+        meta.created ||= iso(clean[0]?.question?.at || clean[0]?.answer?.startedAt);
+        meta.updated ||= iso(clean.at(-1)?.answer?.finishedAt);
+        const content = choice === 'json'
+          ? JSON.stringify({...meta, exported:new Date().toISOString(), turns:clean}, null, 2)
+          : markdown(meta, clean);
+        if (choice === 'copy') return copy(content);
+        const downloads = await window.claude.use('downloads');
         if (!downloads) throw new Error('Downloads unavailable');
-        var clean = turns.map(function (t) {
-          if (!t.answer) return t;
-          return {
-            question: t.question,
-            answer: Object.assign({}, t.answer, {
-              parts: t.answer.parts.map(function (p) {
-                var copy = Object.assign({}, p);
-                delete copy.executor;
-                return copy;
-              }),
-            }),
-          };
-        });
         await downloads.save({
-          filename: 'ncdu-transcript.' + choice,
-          data:
-            choice === 'md'
-              ? markdown(title(active), clean)
-              : JSON.stringify({ title: title(active), turns: clean }, null, 2),
+          filename: 'ncdu-' + (meta.updated || meta.created || 'transcript').slice(0,10) + '-' + meta.id + '.' + choice,
+          data: content,
         });
       });
     };
@@ -714,10 +765,12 @@
       lock: lock,
       connect: connect,
       completed: completed,
+      metadata,
+      nextRound: () => (descriptions.get(active?.id)?.count || 0) + 1,
       busy: function () {
         return busy || running;
       },
     };
   }
-  N.threads = { create: create };
+  N.threads = { create, copy, markdown, reference, cleanTurn };
 })(window.NCDU);

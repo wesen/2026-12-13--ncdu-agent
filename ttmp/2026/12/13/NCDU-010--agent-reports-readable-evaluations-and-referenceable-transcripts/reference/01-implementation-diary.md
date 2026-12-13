@@ -78,3 +78,55 @@ Read the analysis first and compare `files`, `tree` and `where` with the declara
 ### Technical details
 
 Slop stores the run in `ChatRun`, the user message in `ChatMessage`, the eval input in `ChatToolCall` and its result in `ChatFrontendToolCall`.
+
+## Step 2: Improve review, copying and transcript references
+
+I found the prior NCDU-010 checkpoint ff763b0 and verified its counts against the selected sessionstream_events. Both terminal events reported max_rounds and truncation. I used Slop’s own retained turn shape for live and historical copies.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Improve review, copying and transcript references.
+
+**Inferred user intent:** Make report conversations easier to review, cite, copy and revisit without changing tool execution authority.
+
+### What I did
+
+Checked 48 distinct evaluator IDs and seven timeouts. Used Prettier standalone and highlight.js in the private UI. Added round, code, result, thread and reference copy controls. Exported round numbers, thread and run IDs, timestamps, model and effort.
+
+### Why
+
+Formatting should not change approved code or cause the worker to reexecute anything. Copying a full turn should preserve chronological parts, with no executor payload.
+
+### What worked
+
+The Prettier probe formatted an asynchronous body and the YAML probe escaped a literal image tag. The bundled synthetic check-ui.cjs run passed code formatting, escaped invalid input, clipboard denial fallback, original code copying, metadata and manual reopening after folding.
+
+### What didn't work
+
+The jsdom probe returned undefined for dialog.showModal. I used an open dialog fallback where that method is unavailable.
+
+### What I learned
+
+The private Slop shell already allows clipboard-write. The web runtime sends a complete answer through onAnswer before resolving send with only text and truncation.
+
+### What was tricky to build
+
+Each thinking section folds on its transition to final. The raw code is retained separately and compared when asynchronous formatting completes. The title and effort come from the selected session.
+
+### What warrants a second pair of eyes
+
+The recording may contain private paths. Sharing is an explicit user action. Check that copied rounds exclude executor data and that denied writes do not produce a false success.
+
+### What should be done in the future
+
+Integrate the dock view with historical reports and follow up with the mounted test.
+
+### Code review instructions
+
+Inspect ncdu-app/ui/agent.js startTurn and present, ncdu-app/ui/threads.js cleanTurn and markdown, private-app/reports/syntax.mjs and private-app/check-ui.cjs.
+
+### Technical details
+
+Ran the existing synthetic page fixture with provider upload and two root rows. The real profile and its retained conversations were read only. No transcript contents have been stored in Git.

@@ -7,3 +7,7 @@
 ## 2026-12-13
 
 Traced 48 evaluations and corrected scoped file queries, equality, timestamps and timeout guidance.
+
+## 2026-12-13
+
+Added highlighted tool review, folded thinking, copy controls and dated transcript references.

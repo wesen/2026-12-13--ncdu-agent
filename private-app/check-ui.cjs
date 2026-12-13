@@ -20,19 +20,25 @@ const w = dom.window,
   doc = w.document;
 const actions = [],
   turns = [];
-let stream, download;
+let stream, download, copied, denyCopy = false;
+Object.defineProperty(w.navigator, 'clipboard', { value: {
+  async writeText(text) {
+    if (denyCopy) throw Error('permission denied');
+    copied = text;
+  }
+}});
 let preferences = Object.freeze({
   titles: Object.freeze({}),
   generated: Object.freeze({}),
 });
 const savedThreads = [
-  { id: 'old', key: 'ncdu:disk:medium', title: 'Older analysis' },
+  { id: 'old', created: '2026-12-12T01:02:03Z', updated:'2026-12-12T02:03:04Z', key: 'ncdu:disk:medium', title: 'Older analysis' },
 ];
 const recording = [
   {
-    question: { text: 'Original question' },
+    question: { id:'q-old', at:1797040000000, text: 'Original question' },
     answer: {
-      status: 'finished',
+      id:'run-old', model:'test-model', status: 'finished',
       parts: [
         { kind: 'thinking', id: 'first', text: 'Recorded thinking' },
         {
@@ -283,10 +289,35 @@ async function test() {
   choose('json');
   await until(() => download && !menu.disabled);
   assert.equal(JSON.parse(download.data).turns.length, 1);
+  const exported = JSON.parse(download.data);
+  assert.equal(exported.id,'old');
+  assert.equal(exported.created,'2026-12-12T01:02:03.000Z');
+  assert.equal(exported.turns[0].round,1);
   assert(!download.data.includes('private-id'));
   choose('md');
   await until(() => download.filename.endsWith('.md') && !menu.disabled);
   assert.match(download.data, /Recorded result/);
+  assert.match(download.data,/Thread old · round 1 · run run-old · message q-old/);
+  choose('copy');
+  await until(() => !menu.disabled && copied?.includes('Recorded result'));
+  assert(!copied.includes('private-id'));
+  doc.querySelector('.copy-round').click();
+  assert.match(copied,/Original question[\s\S]*Recorded result[\s\S]*Recorded reply/);
+  doc.querySelector('.copy-reference').click();
+  assert.match(copied,/Thread old · round 1 · run run-old/);
+  choose('reference');
+  await until(() => !menu.disabled && !copied.includes('round 1'));
+  assert.match(copied,/Thread old/);
+  doc.querySelector('.copy-code').click();
+  assert.equal(copied,recording[0].answer.parts[1].input.code);
+  doc.querySelector('.copy-result').click();
+  assert.equal(copied,'Recorded result');
+  denyCopy = true;
+  doc.querySelector('.copy-result').click();
+  await until(()=>doc.querySelector('.copy-dialog textarea'));
+  assert.equal(doc.querySelector('.copy-dialog textarea').value,'Recorded result');
+  doc.querySelector('.copy-dialog button').click();
+  denyCopy = false;
   add.click();
   await until(() => !add.disabled && savedThreads.length === 2);
   assert(
@@ -381,7 +412,7 @@ async function test() {
   stream.onAnswer({ parts: [a] });
   await until(() => parts.textContent.includes('Considering'));
   const thought = parts.querySelector('details');
-  thought.open = false;
+  assert.equal(thought.open,true);
   top = 120;
   log.dispatchEvent(new w.Event('scroll'));
   height = 900;
@@ -403,6 +434,7 @@ async function test() {
   await until(() => parts.children.length === 5);
   assert.equal(top, 120);
   assert.equal(thought.open, false);
+  thought.open = true;
   assert.deepEqual(
     [...parts.children].map((n) => n.className),
     ['thinking', 'reply', 'evalcard', 'thinking', 'reply'],
@@ -418,6 +450,8 @@ async function test() {
   await until(() => parts.textContent.includes('End'));
   assert.equal(top, 750);
   assert.equal(parts.children.length, 6);
+  assert.equal(thought.open,true);
+  assert(parts.querySelector('.tool-code .hljs-keyword'));
   assert.equal(parts.querySelectorAll('.evalcard').length, 1);
   assert.equal(parts.lastElementChild.querySelector('b').textContent, 'End');
   await until(() => !add.disabled);
@@ -464,6 +498,21 @@ async function test() {
   const help = await ask('return help("tiles")');
   assert.match(help, /return ui.preview/i);
   assert.match(help, /Directories/);
+  const rawCode = 'const obj={a:42};return obj';
+  await ask(rawCode);
+  const card = [...doc.querySelectorAll('.evalcard')].at(-1);
+  await until(()=>card.querySelector('.tool-code').textContent.includes('\n'));
+  assert(card.querySelector('.tool-code .hljs-keyword'));
+  assert(card.querySelector('.eval-out .hljs-attr'));
+  card.querySelector('.copy-code').click();
+  assert.equal(copied,rawCode);
+  card.querySelector('.copy-result').click();
+  assert.equal(copied,'a: 42');
+  const pre = doc.createElement('pre');
+  pre.raw = 'return <img>';
+  await w.NCDU.highlight(pre,pre.raw,'javascript');
+  assert(!pre.querySelector('img'));
+  assert.equal(pre.textContent,pre.raw);
   const plain = await ask('return {preview:"ordinary output"}');
   assert.equal(plain,'preview: ordinary output');
   const combined = await ask('return {paths:help("paths"),dirs:help("dirs")}');

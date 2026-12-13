@@ -1,3 +1,4 @@
+import './syntax.mjs';
 import {
   paper,
   illustrate,

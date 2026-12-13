@@ -237,3 +237,18 @@ summary.eval-hd .muted { float: right; }
 .report-paper blockquote { margin-left: 0; padding-left: 10px; border-left: 3px solid var(--accent); }
 .report-paper img { display: block; max-width: 100%; max-height: 32rem; margin: 1em auto; border-radius: 4px; }
 .report-paper .figure-warning { color: var(--warn); }
+
+/* Agent review controls stay outside selectable, copyable source text. */
+.turn-controls, .tool-block { display: flex; gap: 8px; }
+.turn-controls { align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.tool-block { flex-direction: column; background: var(--bg); padding-top: 5px; gap: 0; }
+.tool-block:has(pre:empty), .turn-controls:empty { display:none; }
+.tool-block .link { align-self: flex-end; margin-right: 8px; }
+.chat .tool-block pre { color: var(--fg); tab-size: 2; }
+.tool-block .hljs-keyword, .tool-block .hljs-literal { color: #d1a4ff; }
+.tool-block .hljs-string, .tool-block .hljs-regexp { color: #a6db9d; }
+.tool-block .hljs-number, .tool-block .hljs-built_in { color: #ffc184; }
+.tool-block .hljs-attr, .tool-block .hljs-property, .tool-block .hljs-title { color: #86c9fc; }
+.tool-block .hljs-comment { color: #9ca8bc; font-style: italic; }
+.copy-dialog { background: var(--panel); color: var(--fg); border: 1px solid var(--line); }
+.copy-dialog textarea { display:block; width:min(70vw,60em); height:45vh; margin-bottom:10px; }

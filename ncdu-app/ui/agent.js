@@ -283,17 +283,34 @@
 
     // Slop already reduces patches and reconnect snapshots into ordered parts.
     // Keep the DOM nodes keyed so an update cannot replace a pending approval.
-    function startTurn(replay) {
+    function present(pre, raw, language) {
+      if (pre.raw === raw) return;
+      pre.raw = raw;
+      if (N.highlight) N.highlight(pre, raw, language);
+      else pre.textContent = raw;
+    }
+
+    function toolBody() {
+      const code = h('pre.tool-code'), output = h('pre.eval-out');
+      return [h('div.tool-block', [
+        h('button.link.copy-code', {onclick: () => N.threads.copy(code.raw || '')}, 'Copy code'), code,
+      ]), h('div.tool-block', [
+        h('button.link.copy-result', {onclick: () => N.threads.copy(output.raw || '')}, 'Copy result'), output,
+      ])];
+    }
+
+    function startTurn(replay, question, number) {
       var parts = h('div.parts');
       var status = h('div.turn-status', {role: 'status'}, 'Connecting…');
-      say('agent', h('div', [parts, status]));
+      const controls = h('div.turn-controls');
+      say('agent', h('div', [controls, parts, status]));
       var nodes = new Map(), frame = 0, answer = null;
       function tool(id) {
         var key = 'tool:' + id;
         if (!nodes.has(key)) {
           var card = h('details.evalcard', {open: !replay}, [
             h('summary.eval-hd', [h('b', 'eval'), h('span.muted', 'preparing…')]),
-            h('pre.tool-code'), h('pre.eval-out'),
+            toolBody(),
           ]);
           nodes.set(key, card);
           parts.appendChild(card);
@@ -311,12 +328,12 @@
             if (!node.dataset.local) {
               node.querySelector('b').textContent = p.name || 'eval';
               node.querySelector('.muted').textContent = p.status;
-              node.querySelector('.tool-code').textContent = typeof p.input === 'string' ? p.input : p.input?.code || JSON.stringify(p.input, null, 2) || '';
+              present(node.querySelector('.tool-code'), typeof p.input === 'string' ? p.input : p.input?.code || JSON.stringify(p.input, null, 2) || '', 'javascript');
               if (replay && !node.previewContainer) {
                 var snapshot = recordedTable(p.result);
                 if (snapshot) node.previewContainer = h('div.preview-container', [node, snapshot]);
               }
-              node.querySelector('.eval-out').textContent = p.error || (typeof p.result === 'string' ? p.result : JSON.stringify(p.result, null, 2)) || '';
+              present(node.querySelector('.eval-out'), p.error || (typeof p.result === 'string' ? p.result : JSON.stringify(p.result, null, 2)) || '', 'yaml');
             }
           } else {
             if (!node) {
@@ -328,6 +345,7 @@
             var final = done || !p.streaming;
             if (node.lastText !== p.text || node.final !== final) {
               node.lastText = p.text;
+              if (p.kind === 'thinking' && final && !node.final) node.open = false;
               node.final = final;
               if (p.kind === 'thinking') {
                 node.querySelector('.thought').textContent = p.text;
@@ -368,6 +386,23 @@
           if (frame) cancelAnimationFrame(frame);
           paint(true);
           status.remove();
+          const meta = threads?.metadata();
+          const round = number || threads?.nextRound();
+          const turn = N.threads.cleanTurn({question, answer: {
+            ...answer, parts:answer?.parts || [], text:answer?.text || result?.text,
+            status:answer?.status || (error ? 'failed' : 'finished'),
+            error:answer?.error || error?.message,
+            reason:answer?.reason || result?.reason,
+            truncated:!!(result?.truncated || answer?.truncated),
+          }}, round);
+          if (meta) {
+            const ref = N.threads.reference(meta,turn);
+            controls.append(
+              h('span.muted', {title:ref}, 'Round ' + round),
+              h('button.link.copy-round', {onclick: () => N.threads.copy(N.threads.markdown(meta,[turn]))}, 'Copy round'),
+              h('button.link.copy-reference', {title:ref, onclick: () => N.threads.copy(ref)}, 'Copy reference')
+            );
+          }
           // result.text can concatenate pre-tool narration and the final answer.
           // Choose only the last text segment after the last tool.
           var last = answer?.parts.slice().reverse().find(function (p) {
@@ -394,7 +429,7 @@
     function evalCard(input) {
       var card = h('div.evalcard', [
         h('div.eval-hd', [h('code.eval-code', (input.note ? input.note + ' — ' : '') + String(input.code).split('\n')[0].slice(0, 90)), h('span.muted', 'running…')]),
-        h('pre.eval-out', ''),
+        toolBody(),
       ]);
       return card;
     }
@@ -424,9 +459,9 @@
       var turn = current;
       var card = model ? turn.tool(callId) : say('eval', evalCard(input));
       var label = card.querySelector('.muted');
+      present(card.querySelector('.tool-code'), code, 'javascript');
       if (model) {
         card.dataset.local = 'true';
-        card.querySelector('.tool-code').textContent = code;
         card.querySelector('b').textContent = input.note || 'eval';
         if (disk && !auto.checked) {
           label.textContent = 'review';
@@ -454,7 +489,7 @@
         }
       }
       label.textContent = (r.ok ? '' : 'error · ') + (r.ms || 0) + ' ms';
-      card.querySelector('.eval-out').textContent = r.text || '(no value)';
+      present(card.querySelector('.eval-out'), r.text || '(no value)', 'yaml');
       if (disk && model) {
         if (turn !== current || turn.stopped || (!auto.checked && !await approve(card, 'Send this result to Lunaroute'))) {
           label.textContent = 'withheld';
@@ -521,11 +556,11 @@
       following = false;
       N.clear(transcript);
       if (!turns.length) welcome();
-      turns.forEach(function (turn) {
+      turns.forEach(function (turn, i) {
         if (turn.question) say('you', h('span',turn.question.text));
         var a = turn.answer;
         if (!a) return;
-        var view = startTurn(true);
+        var view = startTurn(true, turn.question, i+1);
         view.update(a);
         view.finish(a, a.error ? new Error(a.error) : null);
         if (a.status === 'stopped') say('agent',h('div.muted','Stopped'));
@@ -559,7 +594,7 @@
       ctl = new AbortController();
       threads?.lock(true);
       stopBtn.disabled = false;
-      current = startTurn();
+      current = startTurn(false, {text, at:Date.now()});
       sendBtn.disabled = true;
       try {
         if (!N.bridge.state.agentAvailable) throw new Error('the agent capability is off for this viewer');

@@ -1,5 +1,7 @@
 const spec = require('./spec.js');
 
+// Shared turn budget for iterating bindings and directory enrichments.
+const queryBudgetMs = 3500;
 function actions(sql, db, currentGen, runIr, validate, read, write) {
   function savedIr(id) {
     const r = sql.one('SELECT ir FROM saved_views WHERE id = ?', id);
@@ -23,7 +25,7 @@ function actions(sql, db, currentGen, runIr, validate, read, write) {
       const t0 = Date.now();
       for (const b of binds) {
         try {
-          if (Date.now() - t0 > 3500) { out.push({ id: b.id, error: 'budget', message: 'this tile asked for more than one turn of work' }); continue; }
+          if (Date.now() - t0 > queryBudgetMs) { out.push({ id: b.id, error: 'budget', message: 'this tile asked for more than one turn of work' }); continue; }
           if (b.rows) { out.push({ id: b.id, rows: b.rows, total: b.rows.length, cached: false, ms: 0 }); continue; }
           if ('value' in b) { out.push({ id: b.id, value: b.value, rows: [], total: 1, cached: false, ms: 0 }); continue; }
           const ir = b.ir || (b.saved ? savedIr(b.saved) : null);
@@ -108,4 +110,4 @@ function actions(sql, db, currentGen, runIr, validate, read, write) {
 
   };
 }
-module.exports = { actions: actions };
+module.exports = { actions, queryBudgetMs };

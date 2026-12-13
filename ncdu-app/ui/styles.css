@@ -192,3 +192,6 @@ summary.eval-hd .muted { float: right; }
 .thread-edit { margin-top: 4px; }
 .thread-edit input, .thread-edit span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .thread-edit input, .chat select { color: var(--fg); background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 3px; }
+/* Directory and file cells can contain long unbroken virtual paths. */
+.tablewrap .disk-path { text-align: left; overflow-wrap: anywhere; min-width: 14ch; white-space: normal; }
+.preview-container { min-width: 0; max-width: 100%; }

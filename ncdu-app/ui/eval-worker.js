@@ -16,17 +16,17 @@ function rpc(action, args) {
 var runtime;
 function makeRuntime() {
   return self.NCDU.components.makeRuntime({
-  disk: disk,
-  now: function () { return Math.floor(Date.now() / 1000); },
-  gen: function () { return generation; },
-  exec: async function (ir) {
-    var start = Date.now();
-    var response = await rpc('q.run', { ir: ir });
-    if (disk) response.ms = Date.now() - start;
-    return response;
-  },
-  explain: function (ir) { return rpc('q.explain', { ir: ir }); },
-  plan: function (op, ir, opts) { return rpc('plan.create', { op: op, ir: ir, expect: opts && opts.expect }); },
+    disk: disk,
+    now: function () { return Math.floor(Date.now() / 1000); },
+    gen: function () { return generation; },
+    exec: async function (ir) {
+      var start = Date.now();
+      var response = await rpc('q.run', { ir: ir });
+      if (disk) response.ms = Date.now() - start;
+      return response;
+    },
+    explain: function (ir) { return rpc('q.explain', { ir: ir }); },
+    plan: function (op, ir, opts) { return rpc('plan.create', { op: op, ir: ir, expect: opts && opts.expect }); },
   });
 }
 
@@ -37,7 +37,10 @@ function yaml(v, ind, depth) {
   if (v === undefined) return 'undefined';
   if (v === null || typeof v === 'boolean') return String(v);
   if (typeof v === 'number') return isFinite(v) ? String(+v.toFixed(5)) : String(v);
-  if (typeof v === 'string') return v.length < 160 && !/\n/.test(v) ? v : JSON.stringify(v.length > 160 ? v.slice(0, 160) + '…' : v);
+  if (typeof v === 'string') {
+    var bounded = v.slice(0, self.NCDU.spec.MAX_RESULT);
+    return /\n/.test(bounded) ? JSON.stringify(bounded) : bounded;
+  }
   if (typeof v === 'function') return '[function ' + (v.name || '') + ']';
   if (typeof v !== 'object') return String(v);
   if (typeof v.then === 'function') return '[Promise — await it]';
@@ -89,14 +92,17 @@ var ui = {
   table: function (q, options) {
     var ir = irOf(q);
     if (!ir || !ir.op) throw new Error('ui.table needs the query before .run()');
-    return Object.assign({columns: self.NCDU.ir.fields(ir).slice(0, 8)}, options,
+    var defaults = {
+      dirs: ['path','alloc','nfiles'], entries: ['path','alloc','size','mtime'],
+      grouped: ['key','alloc','files']
+    };
+    var columns = defaults[self.NCDU.ir.kindOfSource(ir)];
+    if (ir.activity) columns = columns.concat(['newestFileMtime','newestFilePath']);
+    return Object.assign({columns: columns}, options,
       {kind: 'table', bind: {q: ir}});
   },
   validate: function (spec) {
     return self.NCDU.spec.validate(previewSpec(spec), {disk:disk});
-  },
-  preview: function (spec) {
-    return { preview: previewSpec(spec) };
   },
   tile: function (spec) {
     spec = normalizeSpec(spec);
@@ -106,12 +112,12 @@ var ui = {
     });
   },
   report: function (r) { return ui.tile(compileReport(r)); },
-  doc: function () { return self.NCDU.spec.doc(); },
-  help: function () { return self.NCDU.spec.doc().toPrompt(); },
+  doc: function () { return self.NCDU.spec.doc(disk); },
+  help: function () { return self.NCDU.spec.doc(disk).toPrompt(); },
   update: function (id, patch) { return rpc('tile.update', { id: id, patch: patch }); },
   list: function () { return rpc('tile.list', {}); },
   remove: function (id) { return rpc('tile.delete', { id: id }); },
-  specDoc: function () { return self.NCDU.spec.doc(); },
+  specDoc: function () { return self.NCDU.spec.doc(disk); },
   blockKinds: function () { return Object.keys(self.NCDU.spec.BLOCKS); },
 };
 
@@ -137,10 +143,10 @@ var fx = {
   findings: function (p) { return rpc('file.verify', { paths: [p], checks: ['magic', 'truncated', 'empty'] }); },
 };
 
-function scopeApi() {
+function scopeApi(onPreview) {
   var api = Object.assign({}, runtime, {
     save: function (id, q, title) { return rpc('q.save', {id: id, title: title || id, ir: irOf(q)}); },
-    ui: ui,
+    ui: Object.assign({}, ui, {preview: onPreview}),
     fx: fx,
     // shorthand the model reaches for: explain(q) and run(q)
     explain: function (q) { return q.explain(); },
@@ -178,7 +184,13 @@ self.onmessage = function (e) {
     warn: function () { logs.push('warn: ' + Array.prototype.join.call(arguments, ' ')); },
     error: function () { logs.push('error: ' + Array.prototype.join.call(arguments, ' ')); },
   };
-  var api = scopeApi();
+  // A preview belongs to this invocation, independent of the names in its
+  // return value. The model sometimes returns {preview: ui.preview(...), status}.
+  var proposed;
+  var api = scopeApi(function (spec) {
+    if (proposed) throw new Error('Use one ui.preview with multiple blocks in this eval');
+    proposed = previewSpec(spec);
+  });
   api.console = consoleShim;
   api.log = function () { consoleShim.log.apply(null, arguments); };
 
@@ -191,14 +203,12 @@ self.onmessage = function (e) {
   } catch (e) { error = e; }
 
   Promise.resolve(out).then(function (value) {
-    if (!error && value && typeof value === 'object' && Object.hasOwn(value, 'preview')) {
-      self.postMessage({type:'result', id:m.id, ok:true, preview:value.preview, ms:Date.now()-t0});
-      return;
-    }
+    if (value && Object.hasOwn(value,'toMarkdown') && typeof value.toMarkdown === 'function') value = value.toMarkdown();
     var text = error ? 'Error: ' + (error.message || String(error)) : typeof value === 'string' ? value : yaml(value).replace(/^\n/, '');
     if (logs.length) text = 'logs:\n' + logs.join('\n') + '\n---\n' + text;
-    if (text.length > 9000) text = text.slice(0, 9000) + '\n… cut (' + text.length + ' chars). Return less: pick fields, slice arrays, aggregate first.';
-    self.postMessage({ type: 'result', id: m.id, ok: !error, text: text, ms: Date.now() - t0 });
+    if (text.length > self.NCDU.spec.MAX_RESULT) text = text.slice(0, self.NCDU.spec.MAX_RESULT) + '\n… cut (' + text.length + ' chars). Return less: pick fields, slice arrays, aggregate first.';
+    self.postMessage({ type: 'result', id: m.id, ok: !error, text: text, ms: Date.now() - t0,
+      preview: !error ? proposed : undefined });
   }).catch(function (e) {
     self.postMessage({ type: 'result', id: m.id, ok: false, text: 'Error: ' + (e && e.message ? e.message : String(e)), ms: Date.now() - t0 });
   });

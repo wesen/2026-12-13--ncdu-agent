@@ -63,23 +63,23 @@
 
   // The disk worker, Docs panel and prompt examples use these same recipes.
   var recipes = {
-    cleanup: 'const q = dirs("/demo").where("name","in",["node_modules",".venv"]).orderBy("alloc","desc").limit(10).withActivity()\nreturn ui.preview({title:"Cleanup",blocks:[ui.table(q,{columns:["path","alloc","nfiles","newestFileMtime","newestFilePath"]})]})',
+    cleanup: 'const q = dirs("/demo").where("name","in",["node_modules",".venv"]).orderBy("alloc","desc").limit(10).withActivity()\nreturn ui.preview({title:"Cleanup",blocks:[ui.table(q)]})',
     'directory-table': 'return ui.preview({title:"Directories",blocks:[ui.table(dirs("/demo").top(10),{columns:["path","alloc","nfiles"]})]})',
     'directory-activity': 'return await dirs("/demo").orderBy("alloc","desc").limit(3).withActivity().run()',
     'largest-files': 'return await files().top(5).run()',
-    paths: 'const paths = ["/demo/a","/demo/b"]\nreturn await dirs("/demo").where("path","in",paths).run()',
+    paths: 'const paths = ["/demo/a","/demo/b"]\nreturn await dirs("/demo").where("path","in",paths).orderBy("alloc","desc").run()',
     filters: 'return await files().where("size","gt",1000000).top(5).run()',
-    groups: 'const q = files().groupBy("ext").orderBy("alloc","desc").limit(5)\nreturn ui.preview({title:"Extensions",blocks:[ui.table(q,{columns:["key","alloc","files"]})]})',
+    groups: 'const q = files().groupBy("ext").orderBy("alloc","desc").limit(5)\nreturn ui.preview({title:"Extensions",blocks:[ui.table(q)]})',
   };
   var topics = {
     files: ['files() selects all indexed file entries. tree(path) selects a subtree. Fields: ' + IR.STRUCTURED_FIELDS.entries.join(', ') + '. .top(n) sorts by size. For allocated bytes use .orderBy("alloc","desc").limit(n).', 'largest-files'],
     dirs: ['dirs("/demo") selects a directory and descendants. Fields: ' + IR.STRUCTURED_FIELDS.dirs.join(', ') + '. Overlapping directories double count. For last modified use .limit(n).withActivity().', 'directory-activity'],
     filters: ['.where(field, comparison, value) before limit. Comparisons: ' + IR.CMPS.join(', ') + '. Use an array for in. No JS predicates. .under(path) for one subtree.', 'filters'],
-    paths: ['Multiple directories or exact paths: .where("path","in",paths). One directory: .where("path","eq",path). .under(path) includes descendants. Use absolute /demo paths. .at() is unavailable.', 'paths'],
+    paths: ['Multiple directories or exact paths: .where("path","in",paths). One directory: .where("path","eq",path). .under(path) includes descendants. Membership does not preserve array order. Use .orderBy("alloc","desc") to rank by allocation. Use absolute /demo paths. .at() is unavailable.', 'paths'],
     groups: ['Group files by ext, kind or parent and dirs by parent. Grouped fields: ' + IR.STRUCTURED_FIELDS.grouped.join(', ') + '. The group label is key. File sums count repeated hard links.', 'groups'],
     activity: ['Last modified file in each directory subtree: .limit(n).withActivity() adds oldestFileMtime, newestFileMtime (Unix seconds), newestFilePath. Empty means null. Sort and filter directory fields before enrichment. File dates do not establish creation time.', 'directory-activity'],
-    tiles: ['Return ui.preview({title,blocks}) directly. ui.table(q,{columns}) takes a query, before .run(). ui.validate(spec) checks shape locally. Preview checks live bindings. Only the owner saves. See ui.specDoc() for block kinds.', 'directory-table'],
-    limits: ['Metadata only. No bytes, shell, JS predicates in SQL, writes or persistent worker state. fx.status() reports index state, fx.errors() reports scan errors, fx.stat(path) reads one entry. scanned=2 means partial. .run() returns rows (up to 5000), total before final limit, ms and explain.'],
+    tiles: ['Return ui.preview({title,subtitle,blocks}) directly. ui.table(q) chooses columns. Use ui.table(q,{columns}) for custom fields. Pass a query before .run(). The preview already runs it and reports rows and totals. ui.validate(spec) checks shape locally. Preview checks live bindings. Only the owner saves. See ui.specDoc() for block kinds.', 'directory-table'],
+    limits: ['Metadata only. No bytes, shell, JS predicates in SQL, writes or persistent worker state. fx.status() reports index state, fx.errors() reports scan errors, fx.stat(path) reads one entry. Use await for all fx calls. (await fx.status()).totals.scanned===2 means partial. .run() returns rows (up to 5000), total before final limit, ms and explain.'],
   };
   var aliases = { where:'filters', under:'paths', at:'paths', tree:'files', groupBy:'groups', withActivity:'activity', 'ui.preview':'tiles', 'ui.table':'tiles', limitations:'limits' };
   function help(topic) {
@@ -108,10 +108,14 @@
       var kind = IR.kindOfSource(ir);
       var topic = { entries: 'files', grouped: 'groups', dirs: 'dirs' }[kind];
       var verbs = COMPLETIONS.filter(function (c) {
-        if (['where', 'plan'].includes(c.prefix)) return false;
+        if (['where', 'plan', 'param', 'bind'].includes(c.prefix)) return false;
         if (['older','ext'].includes(c.prefix)) return kind === 'entries';
         if (['bigger','groupBy'].includes(c.prefix)) return kind !== 'grouped';
         return true;
+      }).map(function (c) {
+        if (c.prefix === 'groupBy' && kind === 'dirs') return {prefix:'groupBy',insert:'groupBy("parent")',doc:'group directories by parent'};
+        if (c.prefix === 'top' && kind === 'grouped') return {prefix:'top',insert:'top(5)',doc:'order by bytes desc and limit'};
+        return c;
       });
       var field = kind === 'grouped' ? 'key' : 'name';
       verbs.unshift({ prefix: 'where', insert: 'where("' + field + '","eq","example")', doc: topics.filters[0] });

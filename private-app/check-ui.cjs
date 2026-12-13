@@ -37,6 +37,9 @@ const recording = [
           result: 'Recorded result',
           executor: { assignmentId: 'private-id' },
         },
+        { kind: 'tool', id:'history', name:'eval', status:'success',
+          result: JSON.stringify({preview:'shown', spec:{title:'History',blocks:[{kind:'actions'}]},
+            results:[{rows:[{path:'/demo/<img>',alloc:1024}],total:1}]}) },
         { kind: 'text', id: 'answer', text: 'Recorded reply' },
       ],
     },
@@ -173,6 +176,9 @@ async function test() {
   );
   assert.equal(turns.length, 0);
   assert(!actions.includes('tile.delete'));
+  assert.match(doc.querySelector('.recorded-preview').textContent, /History.*<img>/);
+  assert(!doc.querySelector('.recorded-preview button, .recorded-preview img'));
+  assert(!actions.includes('q.runMany'));
   const add = doc.querySelector('.new-thread');
   const menu = doc.querySelector('.thread-actions');
   function choose(action) {
@@ -324,6 +330,14 @@ async function test() {
   const help = await ask('return help("tiles")');
   assert.match(help, /return ui.preview/i);
   assert.match(help, /Directories/);
+  const plain = await ask('return {preview:"ordinary output"}');
+  assert.equal(plain,'preview: ordinary output');
+  const combined = await ask('return {paths:help("paths"),dirs:help("dirs")}');
+  assert.match(combined, /withActivity/);
+  assert.match(combined, /paths.*run\(\)/);
+  assert.match(await ask('return files().groupBy("ext").doc()'), /key, bytes, alloc, files/);
+  assert.match(await ask('return ui.help()'), /ui.preview/);
+  assert.equal(await ask('return ui.validate({title:"valid",blocks:[ui.table(files().top(3))]}).ok'), 'true');
   const invalid = await ask('return ui.preview({ title: "Bad", blocks:[ui.table(files().groupBy("ext"),{columns:["ext"]})] })');
   assert.match(invalid, /Unknown column.*key/);
   const bad = await ask('return ui.preview({title:"Unsafe",blocks:[{kind:"table",columns:["path"],bind:{q:{op:"whereJs",src:"x=>true",of:{op:"files"}}}}]})');
@@ -335,11 +349,21 @@ async function test() {
   assert.equal(preview.spec.blocks[0].bind.q.activity,true);
   assert.equal(actions.filter(a=>a==='q.runMany').length,batches+1);
   const container = doc.querySelector('.preview-container');
+  assert(container.querySelector('button.disk-path'));
   assert(container.querySelector('.tile.inline tbody tr'));
   assert.match(container.textContent,/open as tile/);
   assert(!container.querySelector('details .tile'));
   assert(!actions.includes('tile.create'));
   assert(!actions.includes('q.save'));
+  const extra = JSON.parse(await ask('return {preview:await ui.preview({title:"Test",blocks:[ui.table(files().top(1))]}),status:"extra"}'));
+  assert.equal(extra.preview, 'shown');
+  assert.match(extra.output,/status: extra/);
+  await ask('return ui.preview({title:"Metadata",subtitle:{html:"<img>"},blocks:[ui.table(files().top(1),{title:{html:"<img>"}})]})');
+  assert(!doc.querySelector('.preview-container img'));
+  for (const key of w.NCDU.docs.help('examples').split(', ')) {
+    const result = await ask(w.NCDU.docs.help.examples(key));
+    assert.doesNotMatch(result, /^error:/i, key);
+  }
   console.log('Long help, bad columns, rejected SQL, single-fetch preview and no writes passed');
   // Simulated tile hit testing uses measured rectangles supplied by the test.
   const ui = w.NCDU.ui;

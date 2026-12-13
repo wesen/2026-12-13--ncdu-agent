@@ -69,6 +69,45 @@ without a provider. Enter these commands separately in Agent with Ctrl+Enter.
 /eval return await ui.tile({v:1,title:"Large",blocks:[{kind:"table",columns:["path","size"],bind:{saved:"large"}}]})
 ```
 
+## Query help and previews
+
+After deploying, reload the page and use **+ Thread** so Slop opens a session
+with the new prompt. Existing conversations retain their original instructions.
+The Docs pane and the console share the private runtime reference.
+
+```js
+/eval return help()
+/eval return help("paths")
+/eval return help.search("last modified")
+/eval return help.examples("cleanup")
+/eval return dirs("/demo").doc()
+```
+
+Paste the following as one message and press Ctrl+Enter.
+
+```js
+/eval const q = dirs("/demo")
+  .where("name", "in", ["node_modules", ".venv"])
+  .orderBy("alloc", "desc").limit(10).withActivity()
+return ui.preview({title:"Dependency folders", blocks:[ui.table(q)]})
+```
+
+Click a live directory path to browse or a newest file path to inspect it.
+**Open as tile** saves the query. Saving with an existing title updates that
+tile. Reopening a thread displays retained table rows as a static snapshot.
+Very large preview results omit rows to fit the existing tool response budget.
+Keep the query small when the results must be present in the transcript.
+
+Use `.where("path","in",paths)` for exact matches and `.under(path)` for a
+subtree. Membership does not preserve input order. The old `.at()` is gone.
+Activity is computed only on the returned directory page. It requires a final
+limit. Dates are file modification times in UTC and may include clock errors.
+An empty directory returns null activity fields. Use `scanned` to check whether
+a directory is partial. A grouped query uses `key` and `files`, whereas a
+directory row uses `name` and `nfiles`.
+
+## External chat
+
 To opt into external chat, use `./run.sh enable-pi` on the running profile.
 It restarts Slop with Pi's Lunaroute DeepSeek 4.1 Flash, enables the sample
 policy for members and grants only the Desktop owner unlimited monthly

@@ -10,6 +10,8 @@
   'use strict';
 
   var MAX_BLOCKS = 8, MAX_SPEC = 64 * 1024, MAX_INLINE_ROWS = 200, MAX_TABLE = 2000;
+  // Existing worker response and table display budgets, shared with replay.
+  var MAX_RESULT = 9000, MAX_COLUMNS = 8;
   var FORMATS = ['bytes', 'count', 'pct', 'ms', 'date', 'ago', 'duration', 'ratio', 'raw', 'auto'];
   var TONES = ['neutral', 'good', 'warn', 'bad', 'muted'];
   var ICONS = ['chart', 'film', 'folder', 'disk', 'shield', 'clock', 'list', 'alert', 'spark'];
@@ -155,7 +157,7 @@
           });
         }
         if (!Array.isArray(b.columns) || !b.columns.length) push(at + '.columns', 'no_columns', 'table needs columns', 'columns: ["path","size"]', 'warn');
-        if (b.columns && b.columns.length > 8) push(at + '.columns', 'too_many', 'too many columns', 'max 8', 'error');
+        if (b.columns && b.columns.length > MAX_COLUMNS) push(at + '.columns', 'too_many', 'too many columns', 'max ' + MAX_COLUMNS, 'error');
         var lim = b.limit == null ? 50 : b.limit;
         if (!(lim > 0 && lim <= MAX_TABLE)) push(at + '.limit', 'bad_limit', 'limit ' + JSON.stringify(b.limit), '1..' + MAX_TABLE, 'error');
         bb.limit = Math.max(1, Math.min(MAX_TABLE, Number(lim) || 50));
@@ -205,13 +207,16 @@
     return { ok: errors.length === 0, spec: out, issues: issues };
   }
 
-  function docNode() {
+  function docNode(disk) {
+    var example = disk
+      ? 'return ui.preview({title:"Big files",blocks:[ui.table(files().top(5))]})'
+      : 'ui.tile({ v: 1, title: "Big files", blocks: [{ kind: "table", bind: { saved: "big" }, columns: ["path","size"] }] })';
     return {
       summary: 'tile spec v1',
       details: 'A tile is JSON: {v:1, title, blocks:[{kind, span, bind, …}]}. Every block binds to a query; there is no HTML and no expression language.',
       params: {},
       returns: 'a rendered tile',
-      examples: ['ui.tile({ v: 1, title: "Big files", blocks: [{ kind: "table", bind: { saved: "big" }, columns: ["path","size"] }] })'],
+      examples: [example],
       tags: ['ui'],
       seeAlso: ['reference/02-tile-ui-dsl-reference.md'],
       highlights: [],
@@ -222,12 +227,12 @@
           '  blocks: ' + Object.keys(BLOCKS).join(' '), '  binds: {q} {saved} {rows≤200} {value}',
           '  selectors: ' + SELECTORS.join('(·) '),
           '  formats: ' + FORMATS.join(' '), '  tones: ' + TONES.join(' '),
-          '  example: ui.tile({v:1,title:"…",blocks:[{kind:"table",bind:{saved:"big"},columns:["path","size"]}]})'].join('\n');
+          '  example: ' + example].join('\n');
       },
       toMarkdown: function () { return this.toPrompt(); },
     };
   }
 
   return { validate: validate, BLOCKS: BLOCKS, FORMATS: FORMATS, TONES: TONES, ICONS: ICONS, SELECTORS: SELECTORS,
-    parseSelector: parseSelector, bindKind: bindKind, doc: docNode, MAX_BLOCKS: MAX_BLOCKS, MAX_TABLE: MAX_TABLE };
+    parseSelector: parseSelector, bindKind: bindKind, doc: docNode, MAX_BLOCKS: MAX_BLOCKS, MAX_TABLE: MAX_TABLE, MAX_RESULT: MAX_RESULT, MAX_COLUMNS: MAX_COLUMNS };
 });

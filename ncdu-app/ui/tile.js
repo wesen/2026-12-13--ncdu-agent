@@ -66,7 +66,7 @@
   function staleTag(x) {
     if (!x) return null;
     if (x.error) return chip(x.error, 'bad');
-    return h('span.stale', (x.cached ? 'cached' : (x.ms || 0) + ' ms') + (x.total != null && x.rows && x.rows.length !== x.total ? ' · ' + count(x.total) + ' total' : ''));
+    return h('span.stale', (x.cached ? 'cached' : (x.ms || 0) + ' ms') + (x.explain?.partial ? ' · partial scan' : '') + (x.total != null && x.rows && x.rows.length !== x.total ? ' · ' + count(x.total) + ' total' : ''));
   }
 
   function statBlock(b, data) {
@@ -78,41 +78,52 @@
       var val = fmt(raw, it.format || defaultFormat);
       return h('div.stat' + (it.tone ? '.' + it.tone : ''), [
         h('div.stat-v', it.href ? h('a.ncdu-link', { 'data-ncdu': it.href, href: '#' }, val) : val),
-        h('div.stat-l', it.label || ''),
+        h('div.stat-l', String(it.label || '')),
         x.error ? chip(x.error, 'bad') : null,
       ]);
     });
     return h('div.stats', items);
   }
 
-  function tableBlock(b, x) {
-    if (!x) return h('p.empty', 'no data');
-    if (x.error) return errorCard(b, x);
+  function tableRows(b, x) {
     var rows = x.rows || [];
-    var cols = (b.columns && b.columns.length ? b.columns : Object.keys(rows[0] || {}));
     var sort = b.sort || null;
     if (sort && sort.field) rows = rows.slice().sort(function (p, q) {
       var a = p[sort.field], c = q[sort.field];
       return (a < c ? -1 : a > c ? 1 : 0) * (sort.dir === 'asc' ? 1 : -1);
     });
-    rows = rows.slice(0, b.limit || 50);
-    var head = h('tr', cols.map(function (c) { return h('th' + (isNum(rows[0] && rows[0][c]) ? '.num' : ''), c); }).concat(b.actions ? [h('th', '')] : []));
+    return rows.slice(0, b.limit || 50);
+  }
+  function tableBlock(b, x) {
+    if (!x) return h('p.empty', 'no data');
+    if (x.error) return errorCard(b, x);
+    var rows = tableRows(b, x);
+    var cols = b.columns?.length ? b.columns : Object.keys(rows[0] || {});
+    var head = h('tr', cols.map(function (c) { return h('th' + (isNum(rows[0] && rows[0][c]) ? '.num' : ''), String(c)); }).concat(b.actions ? [h('th', '')] : []));
     var body = rows.map(function (r) {
-      return h('tr', cols.map(function (c) { return h('td' + (isNum(r[c]) ? '.num' : ''), cell(r, c)); })
+      return h('tr', cols.map(function (c) { return h('td' + (isNum(r[c]) ? '.num' : ''), cell(r, c, b.recorded)); })
         .concat(b.actions ? [h('td.act', (b.actions || []).map(function (a) {
           return h('button.link', { onclick: function () { act(a, r); } }, a.label);
         }))] : []));
     });
     return h('div.tablewrap', [
+      rows.length ? null : h('p.empty', 'No matching rows'),
       h('table.rows', [h('thead', head), h('tbody', body)]),
       x.rows && (x.total ?? x.rows.length) > rows.length ? h('p.more', 'showing ' + rows.length + ' of ' + count(x.total != null ? x.total : x.rows.length)) : null,
-      h('div.blockfoot', staleTag(x)),
+      b.recorded ? null : h('div.blockfoot', staleTag(x)),
     ]);
   }
   function isNum(v) { return typeof v === 'number'; }
-  function cell(r, c) {
+  function cell(r, c, recorded) {
     var v = r[c];
     if (v == null) return '—';
+    if (!recorded && N.bridge.state.disk && (c === 'path' || c === 'newestFilePath') && typeof v === 'string') {
+      var directory = c === 'path' && r.nfiles != null;
+      return h('button.link.disk-path', {
+        title: directory ? 'Browse directory' : 'Inspect file',
+        onclick: function () { N.ui.open(directory ? 'nav' : 'inspector', v); }
+      }, v);
+    }
     if (c === 'size' || c === 'alloc' || c === 'bytes') return bytes(v);
     if (c === 'mtime' || c === 'oldestFileMtime' || c === 'newestFileMtime' || c === 'at') return N.fmt.date(v);
     if (c === 'verdict') return chip(String(v), v === 'broken' ? 'bad' : v === 'suspicious' ? 'warn' : v === 'ok' ? 'good' : 'muted');
@@ -176,7 +187,7 @@
 
   function verdictsBlock(b, x) {
     var rows = (x && x.rows) || [];
-    var g = {};
+    var g = Object.create(null);
     rows.forEach(function (r) {
       var k = r[b.group || 'verdict'] || 'unknown';
       g[k] = g[k] || { n: 0, bytes: 0 };
@@ -192,7 +203,7 @@
     var row = ((x && x.rows) || [])[0] || {};
     var keys = b.keys || Object.keys(row);
     return h('dl.kv', keys.map(function (k) {
-      return [h('dt', k), h('dd', row[k] == null ? '—' : (typeof row[k] === 'number' && b.format === 'bytes' ? bytes(row[k]) : String(row[k])))];
+      return [h('dt', String(k)), h('dd', row[k] == null ? '—' : (typeof row[k] === 'number' && b.format === 'bytes' ? bytes(row[k]) : String(row[k])))];
     }));
   }
 
@@ -236,7 +247,7 @@
 
   var RENDER = {
     stats: statBlock,
-    stat: function (b, x) { return h('div.stat.big', [h('div.stat-v', fmt(x && (x.value !== undefined ? x.value : applySelector(x.rows || [], b.field)), b.format || 'bytes')), h('div.stat-l', b.label || '')]); },
+    stat: function (b, x) { return h('div.stat.big', [h('div.stat-v', fmt(x && (x.value !== undefined ? x.value : applySelector(x.rows || [], b.field)), b.format || 'bytes')), h('div.stat-l', String(b.label || ''))]); },
     table: tableBlock,
     list: listBlock,
     bar: barBlock,
@@ -263,7 +274,7 @@
     opts = opts || {};
     var v = N.spec.validate(spec, {});
     var tile = h('div.tile' + (opts.inline ? '.inline' : ''), [
-      h('div.tile-hd', [h('b', spec.title || '(untitled)'), spec.subtitle ? h('span.muted', spec.subtitle) : null]),
+      h('div.tile-hd', [h('b', String(spec.title || '(untitled)')), spec.subtitle ? h('span.muted', String(spec.subtitle)) : null]),
       v.issues.filter(function (i) { return i.severity === 'error'; }).length
         ? h('div.tile-issues', v.issues.filter(function (i) { return i.severity === 'error'; }).map(function (i) { return h('div.issue', [h('code', i.path || 'spec'), ' ', i.message, i.fix ? h('span.fix', ' → ' + i.fix) : null]); }))
         : null,
@@ -276,7 +287,7 @@
       return tile;
     }
 
-    (opts.data ? Promise.resolve(opts.data) : fetchData(spec)).then(function (d) {
+    function paint(d) {
       N.clear(body);
       v.spec.blocks.forEach(function (b, i) {
         b.__i = i;
@@ -288,17 +299,19 @@
         try { node = fn ? fn(b, x) : h('div.blockerr', 'unknown block kind ' + b.kind); }
         catch (e) { node = h('div.blockerr', 'this block failed: ' + e.message); }
         body.appendChild(h('div.block', { style: { gridColumn: 'span ' + (b.span || 12) } }, [
-          b.title ? h('div.block-hd', b.title) : null,
+          b.title ? h('div.block-hd', String(b.title)) : null,
           node,
-          b.note ? h('p.note', b.note) : null,
+          b.note ? h('p.note', String(b.note)) : null,
         ]));
       });
-    }).catch(function (e) {
+    }
+    if (opts.data) paint(opts.data);
+    else fetchData(spec).then(paint).catch(function (e) {
       N.clear(body).appendChild(h('p.empty', 'could not load this tile: ' + e.message));
     });
 
     return tile;
   }
 
-  N.tile = { render: render, applySelector: applySelector, fetchData: fetchData, bindsOf: bindsOf, RENDER: RENDER };
+  N.tile = { tableRows: tableRows, render: render, applySelector: applySelector, fetchData: fetchData, bindsOf: bindsOf, RENDER: RENDER };
 })(window);

@@ -259,7 +259,7 @@
           h('div.toolbar', topics), text,
           h('h3', 'Copy a complete example into /eval'),
           h('pre.src', N.docs.help.examples('cleanup')),
-          h('h3', 'Tile specification'), h('pre.src', N.spec.doc().toPrompt())
+          h('h3', 'Tile specification'), h('pre.src', N.spec.doc(true).toPrompt())
         ]));
         return;
       }

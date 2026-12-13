@@ -2,6 +2,7 @@
 'use strict';
 const query = require('./query.js');
 const ir = require('./ir.js');
+const { queryBudgetMs } = require('./workbench.js');
 const base = '/demo';
 // Match the existing actor's insert slice for the two SQL-only phases.
 const batch = 200;
@@ -293,7 +294,7 @@ function scanner(sql, alarm, disk, time) {
     let source = n;
     while (source.of) source = source.of;
     const totals = sql.one(
-      'SELECT nfiles,ndirs FROM fs_dirs WHERE gen=? AND path=?',
+      'SELECT nfiles,ndirs,scanned FROM fs_dirs WHERE gen=? AND path=?',
       gen,
       source.op === 'files' ? base : source.path,
     );
@@ -306,6 +307,7 @@ function scanner(sql, alarm, disk, time) {
     if (n.activity) ex.plan.push('read oldest mtime and newest path/mtime per returned directory');
     return Object.assign(ex, {
       gen,
+      partial: totals ? totals.scanned === 2 : null,
       cache: 'none',
     });
   }
@@ -332,7 +334,11 @@ function scanner(sql, alarm, disk, time) {
       ['SELECT * FROM (' + p.sql.sql + ') LIMIT 5000'].concat(p.sql.params),
     );
     if (n.activity) {
-      for (const row of rows) addActivity(gen, row);
+      for (const row of rows) {
+        if (Date.now() - startTime > queryBudgetMs)
+          throw new Error('Activity exceeded the query budget. Narrow the directory query or lower its limit.');
+        addActivity(gen, row);
+      }
     }
     const ex = describe(n, gen);
     return {

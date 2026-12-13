@@ -15,3 +15,7 @@ Validated direct SQL imports and rollback in 69 JS tests and a real Slop smoke r
 ## 2026-12-13
 
 Compared on-disk imports and full rebuild costs. Kept shared indexes online and verified mounted rollback.
+
+## 2026-12-13
+
+Published the full project report in go-go-parc main at 04bdde6. Verified identical report bodies.

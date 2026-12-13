@@ -178,3 +178,55 @@ Run `go run -tags sqlite_fts5 /absolute/ticket/scripts/01-compare.go /absolute/c
 ### Technical details
 
 43 batches encode 45,083,107 old and 38,747,155 new body bytes. Primary key enforcement stays in all three variants. The timed insert phase excludes archive conversion and output digest computation.
+
+## Step 4: Measure file key storage and publish the full project report
+
+The user asked, “can we reorganize the database schema maybe as well? what are all these keys and indexes”. I treated this as a request to investigate the tradeoffs. I left the production schema unchanged, tested two candidate layouts, and included the result with the receiver measurements from a2b54d7 in the vault.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Measure file key storage and publish the full project report.
+
+**Inferred user intent:** Remove repeated interpretation and serialization from bulk imports, measure the result, and share a reproducible account.
+
+### What I did
+
+Read the table definitions and query compiler together. In scripts/02-layout.cjs I loaded the same 206,052 file records into three in-memory SQLite databases. The compact variants assign IDs to 31,213 distinct parent paths. I used dbstat to sum page sizes and reconstructed every path by joining the compact records.
+
+### Why
+
+A page count distinguishes the cost of the unique path key from the separate parent, extension, size and link indexes. A complete storage change needs a separate test of actual query and publication behavior.
+
+### What worked
+
+The baseline file structures used 161,165,312 bytes, the ordinary compact representation including parent dictionary used 32,391,168 bytes, and the WITHOUT ROWID layout used 34,091,008 bytes. Both compact layouts reconstructed all paths. The full vault body matched the docmgr report and git pushed 04bdde6 to go-go-parc main.
+
+### What didn't work
+
+The escalated run of `node scripts/02-layout.cjs ARCHIVE` received `The automatic permission approval review did not finish before its deadline.` The read-only comparison ran successfully inside the ordinary sandbox. The Node probe had already verified dbstat and WITHOUT ROWID support.
+
+### What I learned
+
+Directory prefixes accounted for most of the tested file representation. Secondary indexes in the clustered variant cost more space. This experiment does not measure whole database size or query latency.
+
+### What was tricky to build
+
+A directory dictionary of immediate file parents cannot replace the directory totals table. The report explains missing empty directories and the ordering problem when files arrive before their directory summaries.
+
+### What warrants a second pair of eyes
+
+The active version 1 home archive is a different protocol. Avoid changing its receiver until the original publication and verifier finish. The idle default workbench was upgraded to app snapshot 17 with 1,149,092 files before and after.
+
+### What should be done in the future
+
+For a later schema decision, measure direct listing and subtree query latency, including pinned generations, on a populated database.
+
+### Code review instructions
+
+Read design-doc/01-profiling-and-redesigning-a-sqlite-snapshot-importer.md. Reproduce the page sizes with `node 02-layout.cjs ARCHIVE`. Inspect go-go-parc commit 04bdde6. No other vault files were added.
+
+### Technical details
+
+The vault note is 50,769 bytes, including frontmatter. I checked the fenced JSON examples, balanced code fences, parsed YAML and verified identical Markdown bodies. docmgr doctor passed.

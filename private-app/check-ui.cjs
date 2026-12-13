@@ -207,6 +207,74 @@ async function test() {
   assert.equal(parts.children.length, 6);
   assert.equal(parts.querySelectorAll('.evalcard').length, 1);
   assert.equal(parts.lastElementChild.querySelector('b').textContent, 'End');
+  // Simulated tile hit testing uses measured rectangles supplied by the test.
+  const ui = w.NCDU.ui;
+  const dock = w.NCDU.dock;
+  const tab = (title) =>
+    [...doc.querySelectorAll('.tab')].find(
+      (n) => n.textContent === title + '×',
+    );
+  const bodyOf = (name) =>
+    tab(name).closest('.dock-tile').querySelector('.tilebody');
+  function pointer(target, type, x, y) {
+    target.dispatchEvent(
+      new w.MouseEvent('pointer' + type, {
+        button: 0,
+        clientX: x,
+        clientY: y,
+        bubbles: true,
+      }),
+    );
+  }
+  const dest = bodyOf('Agent');
+  doc.elementFromPoint = () => dest;
+  dest.getBoundingClientRect = () => ({
+    left: 0,
+    top: 0,
+    width: 400,
+    height: 200,
+  });
+  pointer(tab('Docs'), 'down', 50, 10);
+  pointer(w, 'move', 395, 100);
+  assert.equal(doc.querySelector('.drop-hint').textContent, 'Split right');
+  pointer(w, 'up', 395, 100);
+  assert.equal(dock.tilesOf(ui.state.layout).length, 4);
+  const restored = JSON.parse(JSON.stringify(ui.state.layout));
+  const agentBody = bodyOf('Agent');
+  doc.elementFromPoint = () => agentBody;
+  agentBody.getBoundingClientRect = dest.getBoundingClientRect;
+  pointer(tab('Docs'), 'down', 50, 10);
+  pointer(w, 'move', 200, 100);
+  assert.equal(doc.querySelector('.drop-hint').textContent, 'Join tabs');
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.state.layout)), restored);
+  assert(!doc.querySelector('.drop-hint'));
+  pointer(tab('Docs'), 'down', 50, 10);
+  pointer(w, 'move', 200, 100);
+  pointer(w, 'up', 200, 100);
+  assert.equal(dock.tilesOf(ui.state.layout).length, 3);
+  const strip = tab('Agent').parentElement;
+  doc.elementFromPoint = () => strip;
+  strip.firstChild.getBoundingClientRect = () => ({
+    left: 0,
+    width: 100,
+    right: 100,
+  });
+  pointer(tab('Docs'), 'down', 150, 10);
+  pointer(w, 'move', 5, 10);
+  assert(doc.querySelector('.drop-hint.marker'));
+  pointer(w, 'up', 5, 10);
+  assert.equal(dock.tileOf(ui.state.layout, 'agent').views[0], 'docs');
+  const gutter = doc.querySelector('.gutter.row');
+  gutter.previousElementSibling.getBoundingClientRect = () => ({ width: 340 });
+  gutter.nextElementSibling.getBoundingClientRect = () => ({ width: 660 });
+  pointer(gutter, 'down', 340, 100);
+  pointer(w, 'move', 440, 100);
+  pointer(w, 'up', 440, 100);
+  assert.equal(ui.state.layout.sizes[0], 0.44);
+  console.log(
+    'Edge split, preview, Escape, join, tab reorder and gutter commit passed',
+  );
   console.log(
     'Chronological reasoning, text, tools, scroll pause and resume passed',
   );

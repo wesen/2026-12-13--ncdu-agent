@@ -34,7 +34,12 @@ h3 { font-size: 13px; margin: 16px 0 6px; color: var(--muted); text-transform: u
 .dock-split.col { flex-direction: column; }
 .dock-cell { display: flex; min-width: 0; min-height: 0; flex-basis: 0; }
 .dock-tile { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; margin: 3px; overflow: hidden; }
-.dock-tile.drop { outline: 1px dashed var(--accent); outline-offset: -3px; }
+.tab, .gutter { touch-action: none; user-select: none; }
+.tabs .tab { cursor: grab; }
+.drop-hint, .drag-ghost { position: fixed; pointer-events: none; z-index: 20; color: var(--fg); }
+.drop-hint:not([hidden]) { display: grid; place-items: center; border: 2px solid var(--accent); background: #7aa2f732; font-weight: bold; text-shadow: 0 1px 4px #000; }
+.drop-hint.marker { background: var(--accent); border: none; }
+.drag-ghost { transform: translate(12px,10px); padding: 4px 9px; background: var(--panel2); border: 1px solid var(--accent); border-radius: 5px; z-index: 21; }
 .gutter { flex: 0 0 5px; background: transparent; }
 .gutter.row { cursor: col-resize; }
 .gutter.col { cursor: row-resize; }

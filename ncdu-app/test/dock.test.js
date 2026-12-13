@@ -101,3 +101,18 @@ test('restore puts a parked view back once it is known again', () => {
   const back = D.restore(D.closeView(l.root, 'tile:c', KNOWN), l.parked, KNOWN.concat(['tile:c']));
   assert.ok(D.openViews(back).indexOf('tile:c') >= 0, 'and can be reopened');
 });
+
+test('a restored dock repairs conflicting identifiers and can split in every direction', () => {
+  const root = norm(D.split('row', [D.tile(['nav','files']),D.tile(['agent'])])).root;
+  root.kids[0].id = root.kids[1].id;
+  const fixed = norm(root).root;
+  assert.notEqual(fixed.kids[0].id, fixed.kids[1].id);
+  for (const side of ['left','right','top','bottom']) {
+    const next = D.splitWith(fixed, 'files', fixed.kids[1].id, side, KNOWN);
+    const restored = norm(JSON.parse(JSON.stringify(next))).root;
+    assert.deepEqual(restored,next);
+    assert.equal(D.tilesOf(restored).length,3);
+    const order=D.openViews(restored);
+    assert.equal(order.indexOf('files') < order.indexOf('agent'), ['left','top'].includes(side));
+  }
+});

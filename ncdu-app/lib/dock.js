@@ -11,7 +11,7 @@
   'use strict';
 
   var seq = 0;
-  function nid(p) { seq += 1; return p + String(1000 + seq).slice(-3); }
+  function nid(p) { seq += 1; return p + String(seq).padStart(3, '0'); }
 
   function tile(views, active) {
     var v = (views || []).slice();
@@ -32,6 +32,13 @@
   function normalize(root, known, opts) {
     opts = opts || {};
     var parked = [];
+    // A restored layout may already contain ids the page counter will issue.
+    var ids = new Set();
+    function unique(id, prefix) {
+      while (!id || ids.has(id)) id = nid(prefix);
+      ids.add(id);
+      return id;
+    }
     var seen = {};
     var knownSet = {};
     (known || []).forEach(function (k) { knownSet[k] = true; });
@@ -51,7 +58,7 @@
           views.push(v);
         });
         var active = views.indexOf(x.active) >= 0 ? x.active : (views[0] || null);
-        return { t: 'tile', id: x.id || nid('t'), views: views, active: active };
+        return { t: 'tile', id: unique(x.id, 't'), views: views, active: active };
       }
       if (x.t === 'split') {
         var dir = x.dir === 'col' ? 'col' : 'row';
@@ -68,7 +75,7 @@
         if (!kids.length) return null;
         if (kids.length === 1) return kids[0];                               // collapse
         var tot = sizes.reduce(function (a, b) { return a + b; }, 0) || 1;
-        return { t: 'split', id: x.id || nid('s'), dir: dir, kids: kids, sizes: sizes.map(function (s) { return s / tot; }) };
+        return { t: 'split', id: unique(x.id, 's'), dir: dir, kids: kids, sizes: sizes.map(function (s) { return s / tot; }) };
       }
       return null;
     }

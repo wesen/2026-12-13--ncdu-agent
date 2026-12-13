@@ -7,8 +7,10 @@
     "db": {
       "rules": [
         { "path": "tiles", "read": "view", "write": "admin" },
-        { "path": "layout/{self}", "read": "self", "write": "self" },
-        { "path": "threads/{self}", "read": "self", "write": "self" },
+        { "path": "layout", "read": "self", "write": "self" },
+        { "path": "layout/{self}", "read": "view", "write": "interact" },
+        { "path": "threads", "read": "self", "write": "self" },
+        { "path": "threads/{self}", "read": "view", "write": "interact" },
         { "path": "views", "read": "view", "write": "interact" },
         { "path": "docs", "read": "view", "write": "admin" }
       ]

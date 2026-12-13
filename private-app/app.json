@@ -12,14 +12,24 @@
           "write": "admin"
         },
         {
+          "path": "layout",
+          "read": "self",
+          "write": "self"
+        },
+        {
           "path": "layout/{self}",
+          "read": "owner",
+          "write": "owner"
+        },
+        {
+          "path": "threads",
           "read": "self",
           "write": "self"
         },
         {
           "path": "threads/{self}",
-          "read": "self",
-          "write": "self"
+          "read": "owner",
+          "write": "owner"
         }
       ]
     },

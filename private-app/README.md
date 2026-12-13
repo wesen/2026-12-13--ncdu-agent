@@ -1,103 +1,69 @@
 # Private disk usage
 
-Run from this directory on Linux as an ordinary user. The launcher expects the
-Slop checkout at `../../slop-worktrees/ncdu-hostfs` with SLOP3-044 installed.
-You need Go with SQLite build support, Node, pnpm, Python 3, Bash, OpenSSL
-and tmux. Reserve loopback port 18320 for this instance. The launcher
-refuses to reuse an existing profile. Start with a disposable test.
+Slop serves the workbench and stores snapshots in SQLite. The only program
+that visits a directory is the independent Linux command in ../disk-scan.
+The launcher uses the existing Slop worktree at ../../slop-worktrees/ncdu-hostfs
+(the checkout name predates removal of the extension). Use Slop commit
+078e3468 or its descendants, Go with SQLite support, Node, pnpm, Python 3,
+Bash, OpenSSL and tmux. Run as an ordinary user.
+
+## Start and publish
+
+Run these commands from private-app. The smoke test creates a disposable
+profile with a random name and loopback port, exercises login and ingestion
+and removes its own profile. The next two commands create a fresh persistent
+profile. Skip start on an installed profile. Issue a publisher once per source.
 
 ```sh
 pnpm install --frozen-lockfile
 python3 smoke.py
+./run.sh start
+./run.sh publisher laptop
+./run.sh login --open
 ```
 
-This installs the test and report build dependencies, stages the workbench
-and tests a temporary directory, including hardlinks, a FIFO, an outside symlink,
-a sparse file and a permission error. It consumes its own one-time login,
-withdraws the grant and purges its generated profile. Its component test
-uses jsdom. For an interactive owner session, use a clean absolute path to
-one directory that you are comfortable indexing.
+Follow both links on the private one-time page within two minutes. The workbench
+is at http://apps.localhost:18320/ncdu. Keep login pages, archives, credentials
+and the state directory private. The publisher command prints the URL and
+credential path. Never put the token value on the command line.
 
 ```sh
-./run.sh start /absolute/path/to/approved-directory
+cd ../disk-scan
+go run ./cmd/disk-scan /home/manuel/code/others --source laptop \
+  --archive ../private-app/state/others.ndjson \
+  --publish http://apps.localhost:18320/ncdu/api \
+  --token-file ../private-app/state/publisher-laptop.token
 ```
 
-Open the printed local file in a dedicated browser profile within two
-minutes. Follow both links in order. The first signs in on the main host.
-Return to the local file and follow the second link to the live app. Click
-**Scan directory**. If you see “Open Slop Desktop to sign in” or the link
-has expired, use the following command in this directory. It renews the
-one-time link without interrupting the scan. Reopen the local file and
-follow both links in the same browser profile.
+Each archive needs a fresh filename outside the scanned directory. Omit
+both publishing options to collect offline. After a network interruption,
+use the same destination and token options with `--replay PATH` in place
+of the directory, source, exclusions and archive flags. A replay sends
+the original batches. Matching receipts prevent duplicate insertion.
+
+## Separate home profile
+
+The installed home profile uses port 18321. On a new installation create
+it with `./run.sh start --profile home --port 18321`. Run the following
+from private-app. Named profiles live in /var/tmp, which may be reclaimed
+by the operating system. Back up important data separately.
 
 ```sh
-./run.sh login && xdg-open state/login.html
-```
-
-The visible root is always `/demo`. Only metadata is
-collected. Partial means at least one entry could not be included reliably.
-Navigator shows the 24 largest direct subdirectories by apparent bytes.
-Files lists the top 100 matching names in the selected subtree. Click a row
-for indexed metadata. Checks lists up to 5,000 scan errors. Query filters
-operate in SQL across the index. Each response is capped at 5,000 rows.
-File lengths count each name, while directory totals charge each linked file
-to its first binary-sorted path. Allocated bytes exclude directory overhead.
-
-```sh
-./run.sh cli call ncdu1 scan.status '{}' -o json
-./run.sh cli app logs ncdu1
-./run.sh stop
-./run.sh restart
-```
-
-Restart reuses the installed code, index and trust decision and creates a
-fresh sign-in link. If progress stopped after an interruption, cancel the
-attempt and rescan. A changed root identity requires a new profile. After
-a failed startup inspect `state/start.log` locally. Keep the profile, login
-link, logs and filenames private. Never push this working directory as an
-app. The launcher stages only explicitly named files.
-
-## A separate home profile
-
-Run the following from `private-app` for a new instance. The named profile
-uses a different database, session, login page, index and grant. Omit
-`--profile` to manage the original instance on port 18320. Both can run
-concurrently. Use separate browser profiles for the two Slop instances to
-avoid mixing sign-in cookies across ports.
-
-```sh
-./run.sh start --profile home --port 18321 /home/manuel
-./run.sh enable-pi --profile home
 ./run.sh login --profile home --open
+./run.sh publisher --profile home home
+cd ../disk-scan
+profile="/var/tmp/ncdu-$(id -u)-home"
+go run ./cmd/disk-scan /home/manuel --source home \
+  --exclude code/wesen/2026-12-13--ncdu-agent/private-app/state \
+  --exclude code/wesen/2026-12-13--ncdu-agent/private-app/sign-in \
+  --archive "$profile/home.ndjson" \
+  --publish http://apps.localhost:18321/ncdu/api \
+  --token-file "$profile/publisher-home.token"
 ```
 
-The last command opens an owner-only HTML page in the default browser.
-Omit `--open` to open the printed file in a separate browser profile.
-The launcher copies just the one-time handoff into `state/login-home.html`
-under this checkout, or `sign-in/login-home.html` if there is no default
-profile. Browsers with a private `/var/tmp` can open this copy. Renew it
-with the same command if it expires after two minutes. Follow both sign-in
-links, then use **Scan directory** if no scan has started. Later, open
-http://apps.localhost:18321/ncdu in that browser profile. The optional
-`enable-pi` command enables external chat. Keep Auto off to review shared
-metadata. The local scan runs without model access.
-
-```sh
-./run.sh cli --profile home call ncdu1 scan.status '{}' -o json
-./run.sh deploy --profile home
-./run.sh stop --profile home
-./run.sh restart --profile home
-```
-
-The launcher keeps the owner-only directory under
-`/var/tmp/ncdu-<uid>-<name>`. Protect the entire directory. System cleanup of
-temporary storage can remove inactive profiles. Keep important exports in
-durable storage. The tmux session is `ncdu-profile-<name>`. The port and root
-are fixed at creation.
-
-With the account home as the root, the launcher excludes the following
-root-relative paths and their descendants by default. The original
-workbench's state directory is also excluded when under the scan root.
+When the root equals the account home, inventory.Exclusions adds these
+literal exclusions. Repeat --exclude for other sensitive paths including
+any custom private data directories. Excluding .env still allows project/.env.
 
 ```text
 .ssh  .gnupg  .aws  .azure  .kube  .docker  .config  .password-store
@@ -105,13 +71,27 @@ workbench's state directory is also excluded when under the scan root.
 .codex  .claude  .pi  .pki  .netrc  .git-credentials  .npmrc  .env
 ```
 
-For additional exclusions, repeat `--exclude` before the root on **start**,
-for example `--exclude Documents/private`. Each path is literal and relative
-to the scan root. Excluding `.env` still allows `project/.env`. Slop enforces
-the exclusions in the host filesystem reader for listings and direct walks.
-Directory totals are partial where entries were skipped. These are path
-exclusions, so another hard link outside an excluded subtree can still be
-counted. Sensitive filenames can occur elsewhere. Review before sharing.
+Files are indexed under /demo. Directory totals charge multiply linked
+files once, at the lexicographically first visible path. Exclusions and
+errors mark partial results. Symlinks, mounts and special files are never
+followed. Filenames and metadata can be sensitive. Publishing a source
+allows its delegate to supply measurements. Only issue credentials to trusted
+collectors. Revoke a compromised delegate in Slop before replacing its file.
+
+## Check publication
+
+```sh
+./run.sh cli --profile home call ncdu1 scan.status '{}' -o json
+./run.sh cli --profile home call ncdu1 scan.list '{}' -o json
+./run.sh stop --profile home
+./run.sh restart --profile home
+```
+
+The first index appears automatically after completion. Choose Refresh to
+pick up a later upload. In the console run `/eval return await fx.snapshots()`
+and then `/eval return await source("home").latest().files().top(5).run()`.
+Replace latest() with at(gen) to pin a published generation. The unqualified
+queries select the highest completed generation. Scan again to collect changes.
 
 ## Agent and console
 
@@ -252,19 +232,17 @@ commands into the manual console. The private actor exposes no shell, content
 reads, byte verification or filesystem mutations.
 
 After reviewing changes, use `./run.sh deploy` while idle to update the
-snapshot and renew the grant without rebuilding the index. Refresh the tab.
+snapshot and refresh the API policy without rebuilding the index. Refresh the tab.
 The source workbench is shared with the demo. The private deployment excludes
 the fixture generator and substitutes its own manifest and actor.
 
 ## Retire a profile
 
-Withdraw host access while the server is running. The saved result is still
-readable. Stop before purging. Purge deletes the entire dedicated local
+Stop before purging. Purge deletes the entire dedicated local
 profile, including all generations, credentials and logs. This operation
 cannot be undone. It does not remove the selected scan directory.
 
 ```sh
-./run.sh cli app untrust ncdu hostfs
 ./run.sh stop
 ./run.sh purge --confirm-private-profile
 ```

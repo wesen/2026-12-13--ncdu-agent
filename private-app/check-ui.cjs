@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { MessageChannel } = require('node:worker_threads');
 const data = JSON.parse(fs.readFileSync(0));
-let scanStatus = { ...data.status, state: 'running', phase: 'walk', walked: 123,
+let scanStatus = { ...data.status, state: 'running', phase: 'upload', walked: 123,
   current: 0, files: 0, totals: null };
 const dir =
   process.argv[2] || 'state/' + fs.readdirSync('state').find((n) => n.startsWith('bundle.'));
@@ -175,8 +175,8 @@ async function until(f, attempts = 100) {
 }
 async function test() {
   await until(() => doc.querySelectorAll('.index-wait').length === 2);
-  assert.match(doc.querySelector('#status').textContent, /Scanning.*123 entries visited/);
-  assert.equal(doc.querySelector('#rescan').textContent, 'Cancel scan');
+  assert.match(doc.querySelector('#status').textContent, /Upload.*123 rows received/);
+  assert.equal(doc.querySelector('#rescan').textContent, 'Refresh');
   assert(!actions.some((a) => ['q.run', 'q.runMany', 'q.explain'].includes(a)));
   const composer = doc.querySelector('.composer');
   composer.value = 'keep this while scanning';
@@ -318,8 +318,8 @@ async function test() {
   console.log(
     'Replay, thread creation, rename, switch, exports and confirmed deletion passed',
   );
-  send('/eval return (await files().top(3).run()).rows.length');
-  await until(() => doc.querySelector('.eval-out')?.textContent === '4');
+  send('/eval return (await source("pc").at(1).files().top(3).run()).rows.length');
+  await until(() => doc.querySelector('.eval-out')?.textContent === '2');
   doc.querySelector('.files-table tbody tr').click();
   await until(() => doc.querySelector('.insp-body dl'));
   assert.equal(doc.querySelector('.composer'), box);
@@ -346,7 +346,7 @@ async function test() {
   auto.click();
   send('return (await files().top(3).run()).rows.length');
   await until(() => turns.length === 3);
-  assert.equal(turns[2].text, '4');
+  assert.equal(turns[2].text, '2');
   assert(
     !/^Thread /.test(doc.querySelector('.thread-tab.selected').textContent),
   );

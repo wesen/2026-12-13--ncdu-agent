@@ -183,3 +183,55 @@ Run `cd ncdu-app && pnpm test`. Read `lib/ingest.js` beside `test/disk.test.js` 
 ### Technical details
 
 Each batch writes normalized rows and a SHA-256 receipt in a single actor turn. Exact retries after completion return the same generation. GET progress is scoped by ID and source.
+
+## Step 4: Cut over both Desktop profiles and exercise the complete workbench
+
+The user wrote, “you can kill the current one, honeslty, and the slop computer instances if that makes sense too”. I used that permission to retire both running versions. The new launch path accepts no scan root. Each owner profile keeps its own database and credentials.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Cut over both Desktop profiles and exercise the complete workbench.
+
+**Inferred user intent:** Collect metadata independently while retaining the workbench, query API and owner control.
+
+### What I did
+
+Replaced the host grant with an apiToken mount. Added `publisher` and `restart --deploy`. Updated the README, login test, simulated page, and live smoke harness. Reviewed the diffs against f3f411f.
+
+### Why
+
+A profile can survive independent scanner runs. Its only ingestion authority is a revocable store delegate. Tests need their own profile because the default contains real owner data.
+
+### What worked
+
+The loopback smoke test passed two one-time logins, anonymous rejection, missing bearer denial, wrong source denial, archive replay, SQL queries, saved tiles, restart, history, auto approval, stream and report tests. The fixture produced 204 files, four directories, one permission error, 65,542 unique apparent bytes and 4,096 allocated bytes.
+
+### What didn't work
+
+The first page test timed out at check-ui.cjs:322. Its stub expected four root file rows including the FIFO and symlink. The new inventory returned two regular files. I updated the expectation and exercised a pinned query through the worker.
+
+### What I learned
+
+A failed home generation can be retained for diagnosis without being queryable. Its old state is failed, phase walk interrupted, current 0. The existing default generation remains complete with 1,149,092 files.
+
+### What was tricky to build
+
+I removed only the generated actors.hostfs setting from each stopped profile. The restart deployment publishes before asking for status. This avoids invoking the retired application on the new server. No profile was purged except disposable test profiles.
+
+### What warrants a second pair of eyes
+
+Keep the running grant scope at interact with write on ncdu1. Confirm the login file location and publisher paths in private-app/README.md. A file path may carry private information even without contents.
+
+### What should be done in the future
+
+The previous interrupted home rows still occupy disk. Retention and cleanup need a separate user decision. No personal scan was relaunched.
+
+### Code review instructions
+
+Run `python3 private-app/smoke.py` as an ordinary Linux account. For the two existing profiles use `private-app/run.sh cli [--profile home] call ncdu1 scan.status '{}' -o json`. Keep credentials out of logs.
+
+### Technical details
+
+Both instances returned provider upload after migration. The temporary postcheck instance was stopped and purged. Go build, vet and race tests passed. Two repeated --exclude flags yielded a root-only archive. The full JavaScript suite passed 68/68.

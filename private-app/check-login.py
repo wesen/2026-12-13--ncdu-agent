@@ -8,7 +8,9 @@ import re
 import urllib.parse
 
 cookies = {}
-port = 18320
+import sys
+state = Path(sys.argv[1]) if len(sys.argv) > 1 else Path('state')
+port = int((state/'port').read_text())
 live = f'apps.localhost:{port}'
 main = f'slop.localhost:{port}'
 
@@ -38,7 +40,7 @@ def follow(location):
 
 view = {'path': '/ncdu', 'invite': ''}
 assert request(live, '/_site/views', view)[0] in (401, 403)
-link = re.search('href="([^"]+)"', Path('state/login.html').read_text())
+link = re.search('href="([^"]+)"', (state/'login.html').read_text())
 assert follow(html.unescape(link[1]))[0] == 303
 assert follow(html.unescape(link[1]))[0] == 400
 status, location, _ = request(live, '/_site/login?return=/ncdu')

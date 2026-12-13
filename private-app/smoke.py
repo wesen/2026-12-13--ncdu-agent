@@ -8,12 +8,21 @@ import stat
 import time
 
 os.chdir(Path(__file__).resolve().parent)
-if Path('state').exists() or os.geteuid() == 0:
-    raise SystemExit('Run as an ordinary user without an existing private profile')
+import http.client
+import socket
+import secrets
+profile = 'smoke-' + secrets.token_hex(8)
+state = Path(f'/var/tmp/ncdu-{os.getuid()}-{profile}')
+with socket.socket() as probe:
+    probe.bind(('127.0.0.1',0))
+    port = probe.getsockname()[1]
+
+def launcher(action, *args):
+    run(['./run.sh',action,'--profile',profile,*args],check=True)
 
 
 def cli(*args, denied=False):
-    result = run(['./run.sh', 'cli', *args, '-o', 'json'], stdout=PIPE, stderr=PIPE, text=True)
+    result = run(['./run.sh', 'cli', '--profile',profile,*args, '-o', 'json'], stdout=PIPE, stderr=PIPE, text=True)
     if denied:
         assert result.returncode and denied in result.stderr, result.stderr
         return
@@ -37,18 +46,32 @@ def expected(tree):
 
 
 def verify(tree):
-    run(['python3', 'check-login.py'], check=True)
-    run(['./run.sh', 'login'], check=True)
-    run(['python3', 'check-login.py'], check=True)
+    for _ in range(2):
+        launcher('login')
+        run(['python3', 'check-login.py',state],check=True)
     cli('call', 'ncdu1', 'scan.status', '{}', '--as', 'anonymous', denied='not_found')
-    assert call('scan.start')['state'] == 'running'
+    conn = http.client.HTTPConnection('127.0.0.1',port)
+    conn.request('POST','/ncdu/api/scans','{}',{'Host':f'apps.localhost:{port}'})
+    assert conn.getresponse().status == 401
+    conn.close()
+    launcher('publisher','pc')
+    archive = state/'fixture.jsonl'
+    cmd = ['go','run','./cmd/disk-scan','--format','json']
+    run(cmd+[tree,'--archive',archive,'--source','pc'],cwd='../disk-scan',check=True)
+    def replay(label):
+        return run(cmd+['--replay',archive,'--publish',f'http://apps.localhost:{port}/ncdu/api',
+                        '--token-file',state/f'publisher-{label}.token'],cwd='../disk-scan',
+                   capture_output=True,text=True)
+    launcher('publisher','other')
+    denied = replay('other')
+    assert denied.returncode and 'HTTP 403' in denied.stderr, denied.stderr
+    assert not call('scan.status')['current']
     begin = time.monotonic()
-    while True:
-        result = call('scan.status')
-        if result['state'] != 'running':
-            break
-        if time.monotonic() - begin > 120:
-            raise RuntimeError('No completion within the integration test window')
+    for _ in range(2):
+        reply = replay('pc')
+        assert reply.returncode == 0, reply.stderr
+        assert json.loads(reply.stdout)[0]['gen'] == 1
+    result = call('scan.status')
     assert result['current'] == 1 and result['state'] == 'complete', result
     totals = result['totals']
     assert (totals['bytes'], totals['alloc']) == expected(tree), totals
@@ -59,10 +82,10 @@ def verify(tree):
                      'of': {'op':op,'path':'/demo'}}}} for op in ('dirs','tree')]
     dirs, files = call('q.runMany', {'binds': binds})['results']
     assert {d['name'] for d in dirs['rows']} == {'one','denied'}
-    assert {f['name'] for f in files['rows']} == {'pipe','link','z','<img src=x onerror=alert(1)>'}
+    assert {f['name'] for f in files['rows']} == {'z','<img src=x onerror=alert(1)>'}
     size, allocation = expected(tree)
     replay = dict(status=result, results=[dirs,files], expected=dict(bytes=size,alloc=allocation))
-    run(['node', 'check-ui.cjs'], input=json.dumps(replay), text=True, check=True, timeout=10)
+    run(['node', 'check-ui.cjs',next(state.glob('bundle.*'))], input=json.dumps(replay), text=True, check=True, timeout=10)
     bad = {'op':'whereJs','of':{'op':'files'},'src':'()=>true'}
     assert 'only declarative' in call('q.runMany', {'binds':[{'ir':bad}]})['results'][0]['message']
     call('q.save', {'id':'unsafe','ir':bad}, denied='only declarative')
@@ -76,15 +99,14 @@ def verify(tree):
     tid = call('tile.create',{'spec':tile})['id']
     assert call('tile.get', {'id':tid})['title']=='Big'
     assert len(call('q.runMany', {'binds':[{'id':'a','saved':'big'}]})['results'][0]['rows'])==3
-    run(['./run.sh','deploy'],check=True)
-    run(['./run.sh', 'stop'], check=True)
-    run(['./run.sh', 'restart'], check=True)
+    launcher('deploy')
+    launcher('stop')
+    launcher('restart')
     assert call('scan.status')['totals'] == totals
-    cli('app','untrust','ncdu','hostfs')
-    after = call('scan.status')
-    assert not after['available'] and after['totals'] == totals
-    call('scan.start', denied='hostfs grant unavailable')
-    print('Passed guest denial, query checks, restart, revocation and retained result')
+    assert call('scan.list')[0]['source']=='pc'
+    q['snapshot']={'source':'pc','gen':1}
+    assert call('q.run',{'ir':q})['source']=='pc'
+    print('Passed guest denial, source isolation, replay, queries, restart and retained result')
 
 
 with TemporaryDirectory(prefix='ncdu-private-') as tmp:
@@ -94,7 +116,7 @@ with TemporaryDirectory(prefix='ncdu-private-') as tmp:
     os.link(tree/'one/a', tree/'z')
     with (tree/'one/two/sparse').open('wb') as f:
         f.truncate(65536)
-    # Cross both a directory page and the 200-row accounting batch.
+    # Exercise directory pagination.
     for i in range(200):
         (tree/'one'/str(i)).touch()
     (tree/'<img src=x onerror=alert(1)>').touch()
@@ -102,10 +124,12 @@ with TemporaryDirectory(prefix='ncdu-private-') as tmp:
     (Path(tmp)/'outside').write_text('outside the scan')
     (tree/'link').symlink_to(Path(tmp))
     os.mkfifo(tree/'pipe')
-    run(['./run.sh','start',str(tree)],check=True)
+    launcher('start','--port',str(port))
     try:
         verify(tree)
     finally:
-        if Path('state/ready').exists():
-            run(['./run.sh','stop'],check=True)
-        run(['./run.sh','purge','--confirm-private-profile'],check=True)
+        if (state/'ready').exists():
+            launcher('stop')
+        launcher('purge','--confirm-private-profile')
+        for dest in ('state','sign-in'):
+            (Path(dest)/f'login-{profile}.html').unlink(missing_ok=True)

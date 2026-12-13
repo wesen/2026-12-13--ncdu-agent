@@ -6,7 +6,7 @@ const readline = require('node:readline');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../../../../../..');
 
-function layout(files, compact, clustered) {
+function layout(files, compact, clustered, visit) {
   const db = new DatabaseSync(':memory:');
   const ids = new Map();
   for (const f of files) if (!ids.has(f.parent)) ids.set(f.parent, ids.size + 1);
@@ -41,11 +41,12 @@ function layout(files, compact, clustered) {
   }
   const sizes = db.prepare("SELECT name, sum(pgsize) AS bytes FROM dbstat WHERE name<>'sqlite_schema' GROUP BY name").all()
     .filter(r=>compact || r.name.includes('fs_entries'));
-  console.log({compact,clustered,rows:files.length,parents:ids.size,bytes:sizes.reduce((n,r)=>n+r.bytes,0),sizes});
+  if (visit) visit(db, files, compact, clustered);
+  else console.log({compact,clustered,rows:files.length,parents:ids.size,bytes:sizes.reduce((n,r)=>n+r.bytes,0),sizes});
   db.close();
 }
 
-async function main(){
+async function main(visit){
   const files = [];
   let batches = 0;
   const input = fs.createReadStream(process.argv[2]);
@@ -60,8 +61,9 @@ async function main(){
   }
   input.destroy();
   assert.equal(batches,43);
-  layout(files,false,false);
-  layout(files,true,false);
-  layout(files,true,true);
+  layout(files,false,false,visit);
+  layout(files,true,false,visit);
+  layout(files,true,true,visit);
 }
-main().catch(e=>{console.error(e.code || 'layout failed');process.exitCode=1;});
+module.exports = main;
+if (require.main === module) main().catch(e=>{console.error(e.code || 'layout failed');process.exitCode=1;});

@@ -1,0 +1,70 @@
+Default
+{ fanout: 3472, count: 2141, rows: 206052 }
+{ compact: false, clustered: false, version: '3.53.1' }
+point default rows 1 median us 1.94 SEARCH f USING INDEX sqlite_autoindex_fs_entries_1 (gen=? AND path=?)
+children default rows 3472 median us 3053.96 SEARCH f USING INDEX fs_entries_parent (gen=? AND parent=?) | USE TEMP B-TREE FOR ORDER BY
+largest default rows 10 median us 13.69 SEARCH f USING INDEX fs_entries_size (gen=?) | USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+by-ext default rows 340 median us 54439.86 SEARCH fs_entries USING INDEX fs_entries_ext (gen=?)
+selective default rows 1 median us 430.40 SEARCH f USING INDEX sqlite_autoindex_fs_entries_1 (gen=? AND path>? AND path<?)
+root default rows 1 median us 63340.63 SEARCH f USING INDEX sqlite_autoindex_fs_entries_1 (gen=? AND path>? AND path<?)
+{ compact: true, clustered: false, version: '3.53.1' }
+point default rows 1 median us 2.32 SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=? AND name=?)
+children default rows 3472 median us 2712.42 SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?)
+largest default rows 10 median us 13.52 SEARCH f USING INDEX by_size (gen=?) | SEARCH p USING INTEGER PRIMARY KEY (rowid=?) | USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+largest file-first rows 10 median us 13.37 SEARCH f USING INDEX by_size (gen=?) | SEARCH p USING INTEGER PRIMARY KEY (rowid=?) | USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+largest scalar rows 10 median us 14.39 SEARCH f USING INDEX by_size (gen=?) | CORRELATED SCALAR SUBQUERY 1 | SEARCH p USING INTEGER PRIMARY KEY (rowid=?) | USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+by-ext default rows 340 median us 33097.64 SEARCH files USING INDEX by_ext (gen=?)
+selective default rows 1 median us 124450.71 SEARCH f USING INDEX by_size (gen=?) | SEARCH p USING INTEGER PRIMARY KEY (rowid=?)
+selective parent-first rows 1 median us 3387.21 SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=?) | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?)
+selective two-ranges rows 1 median us 406.89 CO-ROUTINE d | COMPOUND QUERY | LEFT-MOST SUBQUERY | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | UNION ALL | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SCAN d | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?)
+root default rows 1 median us 136411.88 SEARCH f USING INDEX by_size (gen=?) | SEARCH p USING INTEGER PRIMARY KEY (rowid=?)
+root parent-first rows 1 median us 53326.48 SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=?) | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?)
+root two-ranges rows 1 median us 52003.83 CO-ROUTINE d | COMPOUND QUERY | LEFT-MOST SUBQUERY | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | UNION ALL | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SCAN d | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?)
+{ compact: true, clustered: true, version: '3.53.1' }
+point default rows 1 median us 1.85 SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=? AND name=?)
+children default rows 3472 median us 1901.91 SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?)
+largest default rows 10 median us 14.34 SEARCH f USING INDEX by_size (gen=?) | SEARCH p USING INTEGER PRIMARY KEY (rowid=?) | USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+largest file-first rows 10 median us 14.37 SEARCH f USING INDEX by_size (gen=?) | SEARCH p USING INTEGER PRIMARY KEY (rowid=?) | USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+largest scalar rows 10 median us 62309.80 SEARCH f USING PRIMARY KEY (gen=?) | CORRELATED SCALAR SUBQUERY 1 | SEARCH p USING INTEGER PRIMARY KEY (rowid=?) | USE TEMP B-TREE FOR ORDER BY
+by-ext default rows 340 median us 69518.43 SEARCH files USING INDEX by_ext (gen=?)
+selective default rows 1 median us 22618.39 SEARCH f USING PRIMARY KEY (gen=?) | SEARCH p USING INTEGER PRIMARY KEY (rowid=?)
+selective parent-first rows 1 median us 2243.45 SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=?) | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?)
+selective two-ranges rows 1 median us 100.56 CO-ROUTINE d | COMPOUND QUERY | LEFT-MOST SUBQUERY | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | UNION ALL | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SCAN d | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?)
+root default rows 1 median us 30859.03 SEARCH f USING PRIMARY KEY (gen=?) | SEARCH p USING INTEGER PRIMARY KEY (rowid=?)
+root parent-first rows 1 median us 24570.62 SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=?) | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?)
+root two-ranges rows 1 median us 23206.90 CO-ROUTINE d | COMPOUND QUERY | LEFT-MOST SUBQUERY | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | UNION ALL | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SCAN d | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?)
+ANALYZE
+{ fanout: 3472, count: 2141, rows: 206052 }
+{ compact: false, clustered: false, version: '3.53.1' }
+point default rows 1 median us 1.96 SEARCH f USING INDEX sqlite_autoindex_fs_entries_1 (gen=? AND path=?)
+children default rows 3472 median us 2954.59 SEARCH f USING INDEX fs_entries_parent (gen=? AND parent=?) | USE TEMP B-TREE FOR ORDER BY
+largest default rows 10 median us 14.32 SEARCH f USING INDEX fs_entries_size (gen=?) | USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+by-ext default rows 340 median us 55663.13 SEARCH fs_entries USING INDEX fs_entries_ext (gen=?)
+selective default rows 1 median us 476.58 SEARCH f USING INDEX sqlite_autoindex_fs_entries_1 (gen=? AND path>? AND path<?)
+root default rows 1 median us 64859.75 SEARCH f USING INDEX sqlite_autoindex_fs_entries_1 (gen=? AND path>? AND path<?)
+{ compact: true, clustered: false, version: '3.53.1' }
+point default rows 1 median us 2.34 SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=? AND name=?)
+children default rows 3472 median us 2721.60 SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?)
+largest default rows 10 median us 71430.32 SCAN p | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?) | USE TEMP B-TREE FOR ORDER BY
+largest file-first rows 10 median us 1262.55 SEARCH f USING INDEX by_size (gen=?) | BLOOM FILTER ON p (id=?) | SEARCH p USING INTEGER PRIMARY KEY (rowid=?) | USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+largest scalar rows 10 median us 15.51 SEARCH f USING INDEX by_size (gen=?) | CORRELATED SCALAR SUBQUERY 1 | SEARCH p USING INTEGER PRIMARY KEY (rowid=?) | USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+by-ext default rows 340 median us 33877.94 SEARCH files USING INDEX by_ext (gen=?)
+selective default rows 1 median us 460.03 MULTI-INDEX OR | INDEX 1 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | INDEX 2 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?)
+selective parent-first rows 1 median us 437.56 MULTI-INDEX OR | INDEX 1 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | INDEX 2 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?)
+selective two-ranges rows 1 median us 434.38 CO-ROUTINE d | COMPOUND QUERY | LEFT-MOST SUBQUERY | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | UNION ALL | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SCAN d | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?)
+root default rows 1 median us 62656.26 MULTI-INDEX OR | INDEX 1 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | INDEX 2 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?)
+root parent-first rows 1 median us 61092.80 MULTI-INDEX OR | INDEX 1 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | INDEX 2 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?)
+root two-ranges rows 1 median us 58958.71 CO-ROUTINE d | COMPOUND QUERY | LEFT-MOST SUBQUERY | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | UNION ALL | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SCAN d | SEARCH f USING INDEX sqlite_autoindex_files_1 (gen=? AND dir_id=?)
+{ compact: true, clustered: true, version: '3.53.1' }
+point default rows 1 median us 2.32 SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=? AND name=?)
+children default rows 3472 median us 2686.79 SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?)
+largest default rows 10 median us 46391.88 SCAN p | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?) | USE TEMP B-TREE FOR ORDER BY
+largest file-first rows 10 median us 118679.58 SEARCH f USING INDEX by_ext (gen=?) | BLOOM FILTER ON p (id=?) | SEARCH p USING INTEGER PRIMARY KEY (rowid=?) | USE TEMP B-TREE FOR ORDER BY
+largest scalar rows 10 median us 16.49 SEARCH f USING INDEX by_size (gen=?) | CORRELATED SCALAR SUBQUERY 1 | SEARCH p USING INTEGER PRIMARY KEY (rowid=?) | USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+by-ext default rows 340 median us 72917.34 SEARCH files USING INDEX by_ext (gen=?)
+selective default rows 1 median us 129.23 MULTI-INDEX OR | INDEX 1 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | INDEX 2 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?)
+selective parent-first rows 1 median us 108.02 MULTI-INDEX OR | INDEX 1 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | INDEX 2 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?)
+selective two-ranges rows 1 median us 104.14 CO-ROUTINE d | COMPOUND QUERY | LEFT-MOST SUBQUERY | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | UNION ALL | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SCAN d | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?)
+root default rows 1 median us 28333.92 MULTI-INDEX OR | INDEX 1 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | INDEX 2 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?)
+root parent-first rows 1 median us 26569.54 MULTI-INDEX OR | INDEX 1 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | INDEX 2 | SEARCH p USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?)
+root two-ranges rows 1 median us 23164.08 CO-ROUTINE d | COMPOUND QUERY | LEFT-MOST SUBQUERY | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path=?) | UNION ALL | SEARCH parents USING COVERING INDEX sqlite_autoindex_parents_1 (gen=? AND path>? AND path<?) | SCAN d | SEARCH f USING PRIMARY KEY (gen=? AND dir_id=?)

@@ -82,7 +82,22 @@ function normalizeSpec(spec) {
   return out;
 }
 
+function previewSpec(spec) {
+  return normalizeSpec(Object.assign({v: 1}, spec));
+}
 var ui = {
+  table: function (q, options) {
+    var ir = irOf(q);
+    if (!ir || !ir.op) throw new Error('ui.table needs the query before .run()');
+    return Object.assign({columns: self.NCDU.ir.fields(ir).slice(0, 8)}, options,
+      {kind: 'table', bind: {q: ir}});
+  },
+  validate: function (spec) {
+    return self.NCDU.spec.validate(previewSpec(spec), {disk:disk});
+  },
+  preview: function (spec) {
+    return { preview: previewSpec(spec) };
+  },
   tile: function (spec) {
     spec = normalizeSpec(spec);
     return rpc('tile.create', { spec: spec }).then(function (r) {
@@ -176,6 +191,10 @@ self.onmessage = function (e) {
   } catch (e) { error = e; }
 
   Promise.resolve(out).then(function (value) {
+    if (!error && value && typeof value === 'object' && Object.hasOwn(value, 'preview')) {
+      self.postMessage({type:'result', id:m.id, ok:true, preview:value.preview, ms:Date.now()-t0});
+      return;
+    }
     var text = error ? 'Error: ' + (error.message || String(error)) : typeof value === 'string' ? value : yaml(value).replace(/^\n/, '');
     if (logs.length) text = 'logs:\n' + logs.join('\n') + '\n---\n' + text;
     if (text.length > 9000) text = text.slice(0, 9000) + '\n… cut (' + text.length + ' chars). Return less: pick fields, slice arrays, aggregate first.';

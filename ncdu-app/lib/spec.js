@@ -3,10 +3,10 @@
 (function (root, factory) {
   var isNode = typeof module !== 'undefined' && module.exports;
   var guardMod = isNode ? require('./guard.js') : (root.NCDU || {}).guard;
-  var api = factory(guardMod);
+  var api = factory(guardMod, isNode ? require('./ir.js') : (root.NCDU || {}).ir);
   if (isNode) module.exports = api;
   else (root.NCDU = root.NCDU || {}).spec = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (guard) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (guard, IR) {
   'use strict';
 
   var MAX_BLOCKS = 8, MAX_SPEC = 64 * 1024, MAX_INLINE_ROWS = 200, MAX_TABLE = 2000;
@@ -147,6 +147,13 @@
 
       // ---- kind-specific
       if (b.kind === 'table') {
+        if (opts.disk && b.bind && b.bind.q && Array.isArray(b.columns)) {
+          var fields = IR.fields(b.bind.q);
+          b.columns.forEach(function (column) {
+            if (!fields.includes(column)) push(at + '.columns', 'unknown_column',
+              'Unknown column ' + JSON.stringify(column) + '. Available: ' + fields.join(', '));
+          });
+        }
         if (!Array.isArray(b.columns) || !b.columns.length) push(at + '.columns', 'no_columns', 'table needs columns', 'columns: ["path","size"]', 'warn');
         if (b.columns && b.columns.length > 8) push(at + '.columns', 'too_many', 'too many columns', 'max 8', 'error');
         var lim = b.limit == null ? 50 : b.limit;

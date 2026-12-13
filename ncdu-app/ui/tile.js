@@ -105,7 +105,7 @@
     });
     return h('div.tablewrap', [
       h('table.rows', [h('thead', head), h('tbody', body)]),
-      x.rows && x.rows.length > rows.length ? h('p.more', 'showing ' + rows.length + ' of ' + count(x.total != null ? x.total : x.rows.length)) : null,
+      x.rows && (x.total ?? x.rows.length) > rows.length ? h('p.more', 'showing ' + rows.length + ' of ' + count(x.total != null ? x.total : x.rows.length)) : null,
       h('div.blockfoot', staleTag(x)),
     ]);
   }
@@ -276,7 +276,7 @@
       return tile;
     }
 
-    fetchData(spec).then(function (d) {
+    (opts.data ? Promise.resolve(opts.data) : fetchData(spec)).then(function (d) {
       N.clear(body);
       v.spec.blocks.forEach(function (b, i) {
         b.__i = i;

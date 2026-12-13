@@ -57,3 +57,42 @@ I compared the saved cleanup run with the query planner and created a browser dr
 
 ### Technical details
 - The trial script uses the provided Desktop handoff and a fresh browser. No credential capture or exported row data.
+
+## Step 2: Measure a fresh failure and expose existing SQL
+
+The baseline user asked for a five-row extension tile. The fresh thread finished in 7.2 seconds with one successful query and no visible tile. Its JSON also used ext instead of key and incorrectly nested ordering. I added the private reference and activity projection.
+
+### Prompt Context
+**User prompt :** See Step 1.
+**Assistant interpretation:** Build the discoverable private query and preview API and test it in fresh conversations.
+**Inferred user intent:** Reduce time to a useful UI without granting the agent writes.
+**Commit (code):** f3ea5f4 — Expose SQL filters and directory activity with private runtime help
+### What I did
+- Removed .at(), implemented membership and enriched bounded pages in disk.run. Shared the IR field list with the component docs. Exposed topics in the Docs pane and retained long top-level strings.
+
+### Why
+- The SQL engine already handles membership. A query tree is less error-prone than reconstructing it in a reply.
+
+### What worked
+- `cd ncdu-app && pnpm test` passed 70 tests. Node's help probe produced the actual directory columns and contextual examples.
+
+### What didn't work
+- `git add -- ttmp/2026/12/12/NCDU-004--discoverable-disk-queries-and-live-agent-tile-previews` failed with “Unable to create .../.git/index.lock: Read-only file system”. Retried with repository write approval for 7ea5a0d.
+
+### What I learned
+- The one-call baseline proves that the presentation failure is independent of the tool-round limit.
+
+### What was tricky to build
+- Ordering by mtime alone produces arbitrary results on equal build timestamps. Added path as a secondary ordering key.
+
+### What warrants a second pair of eyes
+- Check the projection cost on highly overlapping trees. Confirm only SQL runs inside the private actor.
+
+### What should be done in the future
+- Validate previews and repeat the same prompt.
+
+### Code review instructions
+- See disk.test.js, docs.js, components.js and disk.js. Inspect the private DocNode under both grouping and limit.
+
+### Technical details
+- Projection adds metadata to the final bounded page, preserves exact pre-limit counts and reads the same generation.

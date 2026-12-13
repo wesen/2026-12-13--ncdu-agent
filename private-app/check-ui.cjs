@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const { MessageChannel } = require('node:worker_threads');
 const data = JSON.parse(fs.readFileSync(0));
 const dir =
-  'state/' + fs.readdirSync('state').find((n) => n.startsWith('bundle.'));
+  process.argv[2] || 'state/' + fs.readdirSync('state').find((n) => n.startsWith('bundle.'));
 const read = (path) => fs.readFileSync(dir + '/' + path, 'utf8');
 const dom = new JSDOM(read('index.html'), {
   runScripts: 'outside-only',
@@ -48,6 +48,12 @@ const mods = {
       actions.push(action);
       if (action === 'scan.status') return data.status;
       if (action === 'q.list') return [];
+      if (action === 'q.runMany') {
+        return {results:args.binds.map(({id,ir}) => {
+          if (ir.op === 'whereJs') return { id, error:'unavailable',message:'only declarative queries are available' };
+          return { ...data.results[0], id };
+        })};
+      }
       if (action === 'q.run')
         return data.results[JSON.stringify(args.ir).includes('"dirs"') ? 0 : 1];
       if (action === 'file.stat') return data.results[1].rows[0];
@@ -307,6 +313,34 @@ async function test() {
   assert.equal(parts.children.length, 6);
   assert.equal(parts.querySelectorAll('.evalcard').length, 1);
   assert.equal(parts.lastElementChild.querySelector('b').textContent, 'End');
+  await until(() => !add.disabled);
+  auto.click();
+  async function ask(code) {
+    const n = turns.length;
+    send(code);
+    await until(() => turns.length > n && !add.disabled);
+    return turns[n].text;
+  }
+  const help = await ask('return help("tiles")');
+  assert.match(help, /return ui.preview/i);
+  assert.match(help, /Directories/);
+  const invalid = await ask('return ui.preview({ title: "Bad", blocks:[ui.table(files().groupBy("ext"),{columns:["ext"]})] })');
+  assert.match(invalid, /Unknown column.*key/);
+  const bad = await ask('return ui.preview({title:"Unsafe",blocks:[{kind:"table",columns:["path"],bind:{q:{op:"whereJs",src:"x=>true",of:{op:"files"}}}}]})');
+  assert.match(bad,/only declarative/);
+  const batches = actions.filter(a=>a==='q.runMany').length;
+  const preview = JSON.parse(await ask(w.NCDU.docs.help.examples("cleanup")));
+  assert.equal(preview.preview,"shown");
+  assert.equal(preview.saved,false);
+  assert.equal(preview.spec.blocks[0].bind.q.activity,true);
+  assert.equal(actions.filter(a=>a==='q.runMany').length,batches+1);
+  const container = doc.querySelector('.preview-container');
+  assert(container.querySelector('.tile.inline tbody tr'));
+  assert.match(container.textContent,/open as tile/);
+  assert(!container.querySelector('details .tile'));
+  assert(!actions.includes('tile.create'));
+  assert(!actions.includes('q.save'));
+  console.log('Long help, bad columns, rejected SQL, single-fetch preview and no writes passed');
   // Simulated tile hit testing uses measured rectangles supplied by the test.
   const ui = w.NCDU.ui;
   const dock = w.NCDU.dock;

@@ -51,22 +51,42 @@ func TestCollectPublish(t *testing.T) {
 			t.Fatal(s)
 		}
 	}
-	var dirs = map[string]directory{}
+	dirs := map[string][]any{}
+	var files [][]any
 	for _, row := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
 		var l line
 		must(t, json.Unmarshal([]byte(row), &l))
-		if l.Route == "dirs" {
-			var b batch
-			must(t, json.Unmarshal(l.Body, &b))
+		var b struct{ Rows [][]any }
+		must(t, json.Unmarshal(l.Body, &b))
+		switch l.Route {
+		case "files":
+			files = append(files, b.Rows...)
+		case "dirs":
 			for _, r := range b.Rows {
-				var d directory
-				must(t, json.Unmarshal(r, &d))
-				dirs[d.Path] = d
+				p := "/demo"
+				if r[0] != nil {
+					p = r[0].(string) + "/" + r[1].(string)
+				}
+				dirs[p] = r
 			}
 		}
 	}
-	if d := dirs["/demo"]; d.Files != 3 || d.Bytes != 65541 || d.Scanned != 2 || d.Dirs != 3 || dirs["/demo/a"].Bytes != 5 || dirs["/demo/b"].Bytes != 65536 || d.Dup != dirs["/demo/a"].Alloc {
+	rootRow := dirs["/demo"]
+	if len(dirs) != 4 || rootRow[0] != nil || rootRow[1] != "demo" || rootRow[2] != 0.0 || rootRow[5] != 3.0 || rootRow[3] != 65541.0 || rootRow[8] != 2.0 || dirs["/demo/a"][3] != 5.0 || dirs["/demo/b"][3] != 65536.0 || rootRow[7] != dirs["/demo/a"][4] {
 		t.Fatal(dirs)
+	}
+	if len(files) != 3 {
+		t.Fatal(files)
+	}
+	for _, f := range files {
+		if len(f) != 7 || (f[0] == "/demo/a" && (f[1] != "name\n🌳.js" || f[2] != "js" || f[3] != 5.0 || f[6] != 2.0)) {
+			t.Fatal(f)
+		}
+	}
+	for name, ext := range map[string]string{".env": "", "a.tar.GZ": "gz", "a.": "", "a.Ä": "ä"} {
+		if (file{}).row("/demo", name)[2] != ext {
+			t.Fatal(name)
+		}
 	}
 	token := filepath.Join(tmp, "token")
 	must(t, os.WriteFile(token, []byte("fixture"), 0600))

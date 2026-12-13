@@ -16,6 +16,7 @@ import (
 )
 
 // The default body limit of the target mount, excluding the archive envelope.
+const archiveVersion = 2
 const maxBody = 1 << 20
 
 var sourcePattern = regexp.MustCompile("^[a-zA-Z0-9_.-]+$")
@@ -62,7 +63,7 @@ func collect(ctx context.Context, root *walk.Root, source string, w io.Writer) (
 		}
 		return encoder.Encode(line{route, body})
 	}
-	if err := write("scans", header{1, s.ID, source}); err != nil {
+	if err := write("scans", header{archiveVersion, s.ID, source}); err != nil {
 		return s, err
 	}
 	// Keep a separate partial buffer per row kind so errors cannot fragment file batches.

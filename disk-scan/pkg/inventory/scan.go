@@ -27,25 +27,41 @@ func Exclusions(root string, extra []string) ([]string, error) {
 }
 
 type directory struct {
-	Path    string `json:"path"`
-	Bytes   int64  `json:"bytes"`
-	Alloc   int64  `json:"alloc"`
-	Files   int64  `json:"nfiles"`
-	Dirs    int64  `json:"ndirs"`
-	Dup     int64  `json:"dup_bytes"`
-	Scanned int    `json:"scanned"`
+	Path    string
+	Bytes   int64
+	Alloc   int64
+	Files   int64
+	Dirs    int64
+	Dup     int64
+	Scanned int
 }
 type file struct {
-	Path  string `json:"path"`
-	Size  int64  `json:"size"`
-	Alloc int64  `json:"alloc"`
-	Mtime int64  `json:"mtime"`
-	Nlink uint64 `json:"nlink"`
+	Path  string
+	Size  int64
+	Alloc int64
+	Mtime int64
+	Nlink uint64
 }
-type problem struct {
-	Path string `json:"path"`
-	Err  string `json:"err"`
+
+// Version 2 wire tuples use the same positional columns as lib/ingest.js.
+// Keep full paths only for local traversal and deterministic link ownership.
+func (f file) row(parent, name string) []any {
+	ext := ""
+	if i := strings.LastIndexByte(name, '.'); i > 0 {
+		ext = strings.ToLower(name[i+1:])
+	}
+	return []any{parent, name, ext, f.Size, f.Alloc, f.Mtime, f.Nlink}
 }
+
+func (d *directory) row() []any {
+	var parent any
+	if d.Path != "/demo" {
+		parent = path.Dir(d.Path)
+	}
+	return []any{parent, path.Base(d.Path), strings.Count(d.Path, "/") - 1,
+		d.Bytes, d.Alloc, d.Files, d.Dirs, d.Dup, d.Scanned}
+}
+
 type task struct{ dir, cursor string }
 type result struct {
 	task
@@ -106,7 +122,7 @@ func scan(ctx context.Context, root *walk.Root, emit emitFunc) error {
 					return errors.Wrap(r.err, "reading scan root")
 				}
 				d.Scanned = 2
-				if err := emit("errors", problem{d.Path, "inaccessible"}); err != nil {
+				if err := emit("errors", []any{d.Path, "inaccessible"}); err != nil {
 					return err
 				}
 				continue
@@ -121,7 +137,7 @@ func scan(ctx context.Context, root *walk.Root, emit emitFunc) error {
 				p := d.Path + "/" + e.Name
 				if e.Err != "" {
 					d.Scanned = 2
-					if err := emit("errors", problem{p, "inaccessible"}); err != nil {
+					if err := emit("errors", []any{p, "inaccessible"}); err != nil {
 						return err
 					}
 					continue
@@ -141,7 +157,7 @@ func scan(ctx context.Context, root *walk.Root, emit emitFunc) error {
 						continue
 					}
 					f := file{p, e.Size, e.Alloc, e.Mtime, e.Nlink}
-					if err := emit("files", f); err != nil {
+					if err := emit("files", f.row(d.Path, e.Name)); err != nil {
 						return err
 					}
 					d.Files++
@@ -175,7 +191,7 @@ func scan(ctx context.Context, root *walk.Root, emit emitFunc) error {
 		}
 		rel := order[i]
 		d := dirs[rel]
-		if err := emit("dirs", d); err != nil {
+		if err := emit("dirs", d.row()); err != nil {
 			return err
 		}
 		if rel == "." {

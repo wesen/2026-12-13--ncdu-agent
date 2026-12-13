@@ -109,7 +109,7 @@ func Replay(ctx context.Context, name, endpoint, tokenFile string) (Summary, err
 		var suffix string
 		if s.ID == "" {
 			var h header
-			if l.Route != "scans" || json.Unmarshal(l.Body, &h) != nil || !idPattern.MatchString(h.ID) || !sourcePattern.MatchString(h.Source) || h.V != 1 {
+			if l.Route != "scans" || json.Unmarshal(l.Body, &h) != nil || !idPattern.MatchString(h.ID) || !sourcePattern.MatchString(h.Source) || h.V != archiveVersion {
 				return s, errors.New("invalid inventory header")
 			}
 			s.ID = h.ID

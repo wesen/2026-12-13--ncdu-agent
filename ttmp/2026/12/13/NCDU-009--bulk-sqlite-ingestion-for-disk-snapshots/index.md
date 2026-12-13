@@ -21,6 +21,7 @@ WhenToUse: ""
 Move disk snapshot row preparation into the scanner, send raw batches to SQLite, verify publication safety and compare index strategies. The earlier protocol and first measurements are in NCDU-008.
 
 - [Project report](design-doc/01-profiling-and-redesigning-a-sqlite-snapshot-importer.md)
+- [Read performance and directory IDs](design-doc/02-what-a-directory-id-costs-in-sqlite.md)
 - [Implementation diary](reference/01-implementation-diary.md)
 - [Milestones](tasks.md)
 - [History](changelog.md)

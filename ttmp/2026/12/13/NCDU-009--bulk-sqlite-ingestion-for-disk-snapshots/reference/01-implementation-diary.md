@@ -282,3 +282,55 @@ The deployment report follows e4ac7da. Review the vault update a9d1cd4 and compa
 ### Technical details
 
 Home generation 2 has 21,830,136 file names, 3,688,435 directories and scanned=2. The report body is identical in both repositories.
+
+## Step 6: Evaluate read plans and publish the directory ID study
+
+The user requested another detailed textbook-style project report. I preserved the earlier write-performance article and investigated the remaining read-performance question in a new vault note. The workload and captured query plans are in 7bc6ed3.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Evaluate read plans and publish the directory ID study.
+
+**Inferred user intent:** Remove repeated interpretation and serialization from bulk imports, measure the result, and share a reproducible account.
+
+### What I did
+
+Reused the layout fixture, compared six operations on three schemas before and after ANALYZE, and recorded results in sources/query-plans.txt. Published the article to go-go-parc main at 632e736.
+
+### Why
+
+A smaller representation can lose the ordered key used to select a subtree. The article needed evidence for the proposed replacement.
+
+### What worked
+
+The ordinary compact subtree query took 124.451 ms before statistics. Two disjoint parent searches with UNION ALL took 0.407 ms with identical aggregates. All six printed SQL examples ran on the illustrative fixture.
+
+### What didn't work
+
+The first file-first join did not consistently produce a size-ordered access path. The analyzed clustered plan used by_ext and took 118.680 ms. I included that negative result and measured a correlated scalar lookup as well.
+
+### What I learned
+
+ANALYZE changed the preferred direction of the join. The ordinary compact scalar top-ten query stayed near 15 microseconds in both runs.
+
+### What was tricky to build
+
+I added full-path tie breaking so that tests compare the same rows, then verified each projection against the original file table. This is stricter than the UI’s default size ordering.
+
+### What warrants a second pair of eyes
+
+Node SQLite 3.53.1 in memory measures a different environment from the deployed actor. The sample is the first 43 file batches. It does not include all directory identities.
+
+### What should be done in the future
+
+Run populated multi-generation disk tests before changing the live schema.
+
+### Code review instructions
+
+Read design-doc/02-what-a-directory-id-costs-in-sqlite.md. Run `node 03-queries.cjs ARCHIVE` from scripts and repeat with `analyze`.
+
+### Technical details
+
+The full note is 31,565 bytes with two Mermaid diagrams. Frontmatter, SQL execution, equality of article bodies and remote push were verified. The live workbench was unchanged.

@@ -164,16 +164,38 @@ The private workbench needs Slop commit `c55d8711` for
 `agent.transcript(id)`. Upgrade the Slop worktree and restart the server
 before deploying the app. Refresh the browser after deployment.
 
-Use **+ Thread** for a fresh model conversation. Select a tab to restore it.
-**Actions** offers Rename, Save Markdown, Save JSON, Reload threads and
-Delete thread. Deletion requires confirmation. Exports may contain private
-paths. Slop asks before saving. Changing effort creates a new conversation
-because the server fixes inference settings when a session opens. Auto starts
-off for each selected conversation.
+Use **+ Thread** for a fresh model conversation. Click **×** to close a tab or
+**Actions → Close other tabs** to keep just the selected tab open. These
+choices survive reloads. With all tabs closed, sending a message starts a
+fresh conversation. **Actions → Delete thread** separately asks you to
+confirm permanent removal.
+
+Open **History** to browse recent conversations first. Search by title,
+original thread number or summary. **Closed only** limits the list to hidden
+tabs. Select a result to reopen it and restore the recorded timeline. Drafts
+survive tab changes and closing a tab within the same page. Reloading the
+page clears drafts.
+
+The workbench reads saved transcripts one at a time in the background.
+It uses the first substantive question to label numbered threads and shows
+an excerpt of the latest exchange. This runs locally without calling a
+model. To request an AI description of the selected thread instead, choose
+**Actions → Generate title & summary…** and confirm. This sends limited
+excerpts of the first and two most recent exchanges to the configured
+provider. Paths in the prose may be included. Tool records and thinking are
+excluded. The request has no tools and adds no chat turn. **Rename** takes
+priority over generated titles. After another turn, History uses the updated
+local description until you generate a new one.
+
+**Save Markdown** and **Save JSON** can include private paths. Slop asks
+before saving. Changing effort creates a new conversation because the server
+fixes inference settings when a session opens. Auto starts off for each
+selected conversation.
 
 Slop keeps the authoritative session, model turns and ordered timeline under
-`state/data/agent/`. The app stores the selected session and renamed titles in
-`threads/{self}`. Replay shows saved prompts, provider thinking when present,
+`state/data/agent/`. The app stores the selected session, closed IDs, manual
+titles and requested AI descriptions in the owner's `threads/{self}`
+document. Replay shows saved prompts, provider thinking when present,
 answers, eval inputs and returned results. It executes no code, makes no
 model request and shows the original card specifications without refreshing
 their queries. Manual /eval, unsent drafts and results withheld from the

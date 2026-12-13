@@ -115,8 +115,25 @@ async function test() {
   await until(() => turns.length === 2);
   assert.match(turns[1].text, /unavailable/);
   assert(!actions.includes('scan.start'));
+  const auto = doc.querySelector('#agent-auto');
+  assert.equal(auto.checked, false);
+  auto.click();
+  send('return (await files().top(3).run()).rows.length');
+  await until(() => turns.length === 3);
+  assert.equal(turns[2].text, '4');
+  assert(!button());
+  send('return await ui.remove("mine")');
+  await until(() => turns.length === 4);
+  assert.match(turns[3].text, /unavailable/);
+  assert(!actions.includes('tile.delete'));
+  auto.click();
+  send('return await fx.status()');
+  await until(button);
+  button().nextSibling.click();
+  await until(() => turns.length === 5);
+  assert.match(turns[4].text, /declined/);
   console.log(
-    'Dock, manual eval, redraw, inspector, model RPC restrictions and withholding passed',
+    'Dock, manual eval, redraw, inspector, model RPC restrictions, withholding and Auto passed',
   );
 }
 test().then(

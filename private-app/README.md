@@ -77,7 +77,9 @@ The four effort settings open separate Slop conversations. Medium is the
 default. The complex tier supplies xhigh. Changing settings requires a restart.
 
 The provider gets chat prompts, session context and tool results you approve.
-Treat paths as private. Review each code request and each result separately.
+Treat paths as private. By default, review code and results separately.
+**Auto** skips both prompts for subsequent read-only queries and sends results
+including paths to Lunaroute. Turn it off to resume review. It resets on reload.
 Model calls run in a fresh worker and can query metadata and list tiles.
 Only the owner can save tile proposals and use the manual console to change
 saved queries or tiles. Slop records history and usage. Do not paste untrusted

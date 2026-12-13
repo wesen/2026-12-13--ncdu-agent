@@ -261,3 +261,67 @@ Read the login and _serve cases in private-app/run.sh. Run private-app/smoke.py 
 ### Technical details
 
 The supervisor keeps the secret in a shell variable. The exchange uses standard input, a loopback connection and the existing Desktop endpoint. The login command returns only the local file path.
+
+## Step 5: Restore the workbench and constrain the model
+
+The simplified page omitted the main interaction the owner expected. The original dock now runs on the private index. This change preserves the two distinct sources of data and shares the interface.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> ok, yes, just yeet and replace yours.
+
+**User follow-up (verbatim)**
+
+> and the mdel can't do anything mutation right?
+
+> can you add a "auto" option so we don't have to validate each time
+
+**Assistant interpretation** Restore the original agent, provide Pi via Lunaroute and allow automatic read-only queries.
+
+**Inferred user intent** Explore the existing real scan using the original interaction model while retaining control over mutation and disclosure.
+
+### What I did
+
+Commit 68ea068 shares tile and query actions. Commit 284d987 removes the React viewer and stages the original workbench. The deployment validates the directory identity, pushes an explicit file list, compares the active snapshot to the push result and grants that exact version hostfs. The app upgraded in place from snapshot 1 through 4. Generation 1 remained available with 1,309,736 entries walked and 51,672,498,176 allocated bytes. The partial indicator remains visible.
+
+The agent uses claude.use('agent') and session keys scoped by effort. Pi tier references select Lunaroute DeepSeek 4.1 Flash. Slop allows low, medium and high as session effort values. The complex tier supplies xhigh. The owner gets the same 500,000 monthly token budget as the fixture launcher.
+
+### Why
+
+Manual commands may save a tile or query. A model request receives a new worker and a smaller set of page RPCs. Auto skips the execution and disclosure prompts without changing that set. It starts unchecked on page load. The owner can disable it before an in-flight result is shared. A prompt already displayed still requires a choice.
+
+### What worked
+
+All 68 Node tests passed. The disposable profile on port 18321 tested login renewal, guest denial, hard links, inaccessible paths, saved queries, tile creation, restart, revocation and retained results. Synthetic model requests returned OK through both medium and the complex tier. The replay test checked automatic execution, denied tile deletion, withheld results, and return to review mode. No real disk data was used in the provider probes.
+
+On the private CLI the 100 largest names took 0.39 seconds, 24 direct directories took 0.50 seconds and the five largest extension groups took 2.30 seconds. These single observations include process startup. SQL counts use completed source totals where possible. A binary prefix range preserves literal path characters.
+
+### What didn't work
+
+The package's test script treated a directory as a module on this Node release and its check referenced a missing script. The test file glob with isolation disabled ran all 68 cases. jsdom needed an explicit frame-ready event in the test harness. The actor clock did not reflect query elapsed time, so the UI measures the round trip.
+
+### What I learned
+
+The model catalog and the agent session API support different effort values. Slop stores session settings at creation. Changing effort must close the old stream and select the corresponding conversation key.
+
+### What was tricky to build
+
+The page needs network access to Slop. The generated worker runs under a separate sandboxed frame with a restrictive content security policy. The page owns the RPC allowlist. Model input cannot select the manual worker. Model-supplied SVG is displayed as text on private disks.
+
+### What warrants a second pair of eyes
+
+Automatic approval review rejected changing the live member sampling policy to admin-only. The observed policy permits members and excludes guests. The private store stays owner-only. Actor actions require admin. Chat history, usage and approvals have separate persistence implications. Auto can send filenames to Lunaroute.
+
+### What should be done in the future
+
+Exercise browser CSP and a full live chat turn in an interactive browser. No browser session was available here. The jsdom and VM test covers page logic and worker messages only.
+
+### Code review instructions
+
+Inspect ncdu-app/ui/agent.js, private-app/worker.py and private-app/actor.js together. Trace both approval paths and the worker dispatch through check-ui.cjs. Use pnpm test in ncdu-app. Run smoke.py only from a disposable checkout with test dependencies installed.
+
+### Technical details
+
+The read list contains q.run, q.explain, scan.status, scan.errors, file.stat and tile.list. File contents, shell access, scan controls and tile writes are absent from this list. The private actor rejects JavaScript predicates and validates query bindings before saving them. Manual /eval remains local.

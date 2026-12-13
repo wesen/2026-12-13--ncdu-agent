@@ -135,6 +135,13 @@ function scanner(sql, alarm, disk, time) {
       partial(gen, d.path, d.path);
       page = { entries: [], next: '' };
     }
+    // Deliberate omissions affect coverage without recording any hidden name.
+    if (page.excluded)
+      sql.run(
+        "UPDATE fs_dirs SET scanned=2,err='partial' WHERE gen=? AND path=?",
+        gen,
+        d.path,
+      );
     for (const e of page.entries) {
       const path = d.path + '/' + e.name;
       if (e.kind === 'dir') {

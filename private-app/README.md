@@ -57,6 +57,57 @@ a failed startup inspect `state/start.log` locally. Keep the profile, login
 link, logs and filenames private. Never push this working directory as an
 app. The launcher stages only explicitly named files.
 
+## A separate home profile
+
+Run the following from `private-app` for a new instance. The named profile
+uses a different database, session, login page, index and grant. Omit
+`--profile` to manage the original instance on port 18320. Both can run
+concurrently. Use separate browser profiles for the two Slop instances to
+avoid mixing sign-in cookies across ports.
+
+```sh
+./run.sh start --profile home --port 18321 /home/manuel
+./run.sh enable-pi --profile home
+./run.sh login --profile home
+```
+
+Open the printed file in the separate browser profile. Follow both sign-in
+links, then use **Scan directory** if no scan has started. Later, open
+http://apps.localhost:18321/ncdu in that browser profile. The optional
+`enable-pi` command enables external chat. Keep Auto off to review shared
+metadata. The local scan runs without model access.
+
+```sh
+./run.sh cli --profile home call ncdu1 scan.status '{}' -o json
+./run.sh deploy --profile home
+./run.sh stop --profile home
+./run.sh restart --profile home
+```
+
+The launcher keeps the owner-only directory under
+`/var/tmp/ncdu-<uid>-<name>`. Protect the entire directory. System cleanup of
+temporary storage can remove inactive profiles. Keep important exports in
+durable storage. The tmux session is `ncdu-profile-<name>`. The port and root
+are fixed at creation.
+
+With the account home as the root, the launcher excludes the following
+root-relative paths and their descendants by default. The original
+workbench's state directory is also excluded when under the scan root.
+
+```text
+.ssh  .gnupg  .aws  .azure  .kube  .docker  .config  .password-store
+.local/share/keyrings  .local/share/kwalletd  .mozilla  .thunderbird
+.codex  .claude  .pi  .pki  .netrc  .git-credentials  .npmrc  .env
+```
+
+For additional exclusions, repeat `--exclude` before the root on **start**,
+for example `--exclude Documents/private`. Each path is literal and relative
+to the scan root. Excluding `.env` still allows `project/.env`. Slop enforces
+the exclusions in the host filesystem reader for listings and direct walks.
+Directory totals are partial where entries were skipped. These are path
+exclusions, so another hard link outside an excluded subtree can still be
+counted. Sensitive filenames can occur elsewhere. Review before sharing.
+
 ## Agent and console
 
 The private profile uses the original ncdu-app dock. Manual JavaScript works

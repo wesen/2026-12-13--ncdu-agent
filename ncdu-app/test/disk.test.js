@@ -177,3 +177,17 @@ test('private SQL membership, exact paths and file activity on the returned page
   assert.deepEqual(Object.keys((await g.run()).rows[0]), ['key','bytes','alloc','files']);
   x.db.close();
 });
+
+test('empty excluded page preserves pagination and marks ancestor totals partial', async () => {
+  const x = fixture(async (dirName, cursor) => {
+    if (dirName === '.') return page(dir('child'));
+    if (!cursor) return { entries: [], excluded: true, next: 'more' };
+    return page(file('visible'));
+  });
+  x.index.start(x.ctx);
+  await x.drain();
+  assert.equal(x.index.status().totals.scanned, 2);
+  assert.equal(x.index.status().files, 1);
+  assert.equal(x.index.run(ir.files()).explain.partial, true);
+  assert.deepEqual(x.sql.all('SELECT * FROM fs_errors'), []);
+});

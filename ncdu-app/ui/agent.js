@@ -219,6 +219,7 @@
   function render(el) {
     if (chat) { N.clear(el).appendChild(chat); return el; }
     var disk = N.bridge.state.disk;
+    var reports = disk && N.reports;
     var effort = h('select', {title: 'Changing effort starts a new thread'},
       ['low', 'medium', 'high', 'xhigh'].map(function (level) { return h('option', {value: level}, level); }));
     effort.value = 'medium';
@@ -267,6 +268,7 @@
       h('div.chat-head', [
         disk ? h('label', ['DeepSeek 4.1 Flash ', effort]) : h('b', 'Agent'),
         disk ? h('label.auto-label', {title: 'Run read-only queries and share their results, including paths, without asking'}, [auto, ' Auto · share results with Lunaroute']) : null,
+        reports ? reports.draftButton(composer) : null,
         jump, expand,
       ]),
       log,
@@ -332,7 +334,10 @@
                 node.querySelector('summary').textContent = final ? 'Thinking' : 'Thinking…';
               } else {
                 // Avoid re-running live query cards for every token.
-                if (replay) {
+                if (reports && reports.isReport(p.text)) {
+                  // Static Markdown only. Defer figure layout until the turn ends.
+                  N.clear(node).appendChild(reports.paper(p.text));
+                } else if (replay) {
                   // No live bindings when reading history. Keep the original spec visible.
                   var md = N.md.render(p.text);
                   var saved = h('div.answer.md', {html:md.html});
@@ -363,8 +368,22 @@
           if (frame) cancelAnimationFrame(frame);
           paint(true);
           status.remove();
-          if (!replay && result && !answer?.parts.some(function (p) { return p.kind === 'text'; }) && result.text)
-            parts.appendChild(renderAnswer(result.text));
+          // result.text can concatenate pre-tool narration and the final answer.
+          // Choose only the last text segment after the last tool.
+          var last = answer?.parts.slice().reverse().find(function (p) {
+            return p.kind === 'tool' || (p.kind === 'text' && p.text?.trim());
+          });
+          var reply, source;
+          if (last?.kind === 'text') {
+            reply = nodes.get('text:' + last.id);
+            source = last.text;
+          } else if (!replay && !last && result?.text) {
+            source = result.text;
+            reply = parts.appendChild(h('div.reply'));
+            if (!reports || !reports.isReport(source)) reply.appendChild(renderAnswer(source));
+          }
+          if (reports && reply) reports.finish(reply, source,
+            !!(error || result?.truncated || result?.status === 'stopped' || result?.status === 'running'));
           if (result?.truncated) parts.appendChild(h('p.muted', 'Round limit reached.'));
           if (error) parts.appendChild(h('div.blockerr', error.message || String(error)));
           follow();
@@ -486,6 +505,7 @@
       'Report measured values only. partial=true means the source scan is incomplete. File sums count hard links repeatedly. Directory totals overlap. Modification time cannot prove actual use.',
       'The UI already displays the rows, links and dates. After a successful tile request respond with a short sentence confirming the preview and relevant caveats. Omit every row from your answer unless the user explicitly requests a text listing.',
     ].join('\n');
+    if (reports) SYSTEM += '\n' + reports.instructions;
     function welcome() {
       say('agent', h('div.muted', [
         disk ? (N.bridge.state.agentAvailable ? 'Chat sends prompts to Lunaroute. ' : 'Model access is off. ') : '',

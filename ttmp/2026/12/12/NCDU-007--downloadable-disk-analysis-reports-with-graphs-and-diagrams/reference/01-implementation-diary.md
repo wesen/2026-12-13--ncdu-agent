@@ -136,3 +136,58 @@ Follow `paper` and `illustrate` in `reports/document.mjs`, then `save` in `repor
 ### Technical details
 
 Slop allows 200-character filenames. The slug reserves the prefix and the longest extension. Figures are limited by the existing block and result caps. The exported HTML carries only locally produced images and inline styles.
+
+## Step 3: Integrate the private agent, conversation playback and owner controls
+
+I connected the renderer from `3843fe5` to the same turn lifecycle used by new answers and reconstructed history. The control prepares an editable question. It preserves text already in the composer and does not send the request. The first instruction guides the agent to measure the selected scope before writing a document.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Make writing a report part of the existing private-agent conversation and preserve it for later download.
+
+**Inferred user intent:** Reuse a good answer without having to copy the conversation into an editor or repeat a scan.
+
+### What I did
+
+- Added a report-specific system instruction with concrete Mermaid fence examples. Added **Write report** to stage a request and **Export answer…** to keep past ordinary replies useful.
+- Used the ordered Slop parts for both live and recorded turns. A heading or Mermaid fence selects static Markdown. Delay figure rendering and all download controls until completion. Mark interrupted results as partial.
+- Extended the staged-page fixture with a historical report, streamed text after an eval, a query fence, a truncated result, a separate transcript export and a draft with existing text.
+
+### Why
+
+`result.text` can include pre-tool narration. The final document must come from the answer segment after the last tool. Reusing the live card renderer could execute a query when reading a report. The document is a static record and the ordinary chat view retains its interactive cards.
+
+### What worked
+
+- `python3 ttmp/2026/12/12/NCDU-004--discoverable-disk-queries-and-live-agent-tile-previews/scripts/03-test-page.py` passed. The downloaded Markdown equalled the final answer exactly, even when the mock returned concatenated text. The count of query actions stayed constant.
+- `cd ncdu-app && pnpm test` passed 70 tests. Chromium reproduced the 6,247 byte Markdown, 123,210 byte HTML and 93,941 byte PDF after integration.
+
+### What didn't work
+
+I initially asserted that every mock `agent.open` received a system prompt. The deletion path deliberately reopens a session by key only. The existing confirmed-deletion test timed out at `check-ui.cjs:302`. I restricted the assertion to calls that supply session options. The production deletion path was unchanged.
+
+### What I learned
+
+Saving a transcript and saving a report have different privacy properties. The fixture proves that the former retains recorded results while the latter omits the tool and reasoning segments.
+
+### What was tricky to build
+
+A text part can stop streaming before its turn finishes. Building the full panel in the paint loop would create speculative figures and offer downloads for intermediate responses. The paint loop shows inert Markdown and the finish callback decides which text can be exported.
+
+### What warrants a second pair of eyes
+
+Review the choice of the last nonblank text after the last tool and the handling of stopped turns. A tool-only turn cannot serve as a document. A prose export must preserve any live tile displayed above it.
+
+### What should be done in the future
+
+Exercise the private frame's worker, lazy PDF script and Slop confirmation UI in an authenticated Chromium run with invented data only.
+
+### Code review instructions
+
+Start in `ncdu-app/ui/agent.js` at `startTurn` and `finish`. Follow `reports.finish` and `draftButton` in `private-app/reports/reports.mjs`. Check `private-app/check-ui.cjs` for independent assertions on replay and the live stream.
+
+### Technical details
+
+The private bundle supplies `N.reports`. The shared demo does not install it. No new model tool, write permission, database rule or filesystem grant was added.

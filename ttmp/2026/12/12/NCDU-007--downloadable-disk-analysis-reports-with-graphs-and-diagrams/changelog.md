@@ -11,3 +11,7 @@ Selected final answer Markdown with local Mermaid rendering and confirmed file d
 ## 2026-12-12
 
 Implemented offline report rendering, inert Mermaid figures and three confirmed exports. Verified the synthetic browser fixture and inspected pagination.
+
+## 2026-12-12
+
+Connected editable report requests, live and replayed documents, partial status and isolated owner exports. Verified the page fixture and all 70 app tests.

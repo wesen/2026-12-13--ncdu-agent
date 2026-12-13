@@ -215,3 +215,25 @@ summary.eval-hd .muted { float: right; }
 .history-item:hover, .history-item:focus-visible { background: var(--panel2); }
 .history-title span { color: var(--accent); font-size: 12px; }
 .history-summary { font-size: 12px; }
+
+/* Private disk reports and static Markdown displayed during streaming. */
+.disk-report { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.report-head, .report-meta, .report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.report-head, .report-meta { justify-content: space-between; padding: 7px 10px; background: var(--panel2); font-size: 12px; }
+.report-actions .btn { background: var(--panel); }
+.report-meta { padding-top: 0; }
+.report-meta [role=status], .report-answer { color: var(--accent); }
+.report-answer { margin-top: 6px; }
+.report-paper { padding: 10px; line-height: 1.6; overflow-wrap: anywhere; overflow-x: auto; }
+.report-paper h1, .report-paper h2, .report-paper h3 { line-height: 1.25; margin: 1.3em 0 .5em; }
+.report-paper h1 { margin-top: 0; font-size: 1.45em; }
+.report-paper h2 { font-size: 1.2em; color: var(--accent); }
+.report-paper h3 { font-size: 1.05em; }
+.report-paper ul, .report-paper ol { padding-left: 1.5em; }
+.report-paper table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.report-paper td, .report-paper th { border-bottom: 1px solid var(--line); padding: 5px; text-align: left; vertical-align: top; }
+.report-paper th, .report-paper pre { background: var(--panel2); }
+.report-paper pre { white-space: pre-wrap; padding: 8px; }
+.report-paper blockquote { margin-left: 0; padding-left: 10px; border-left: 3px solid var(--accent); }
+.report-paper img { display: block; max-width: 100%; max-height: 32rem; margin: 1em auto; border-radius: 4px; }
+.report-paper .figure-warning { color: var(--warn); }

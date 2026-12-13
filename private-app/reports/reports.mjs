@@ -24,7 +24,7 @@ function loadPdf() {
   return pdfReady;
 }
 
-function panel(source, incomplete = false) {
+function panel(source, incomplete = false, compact = false) {
   const title = titleOf(source);
   const body = paper(source);
   const status = h('span.muted', { role: 'status' });
@@ -85,8 +85,61 @@ function panel(source, incomplete = false) {
       h('span.muted', 'Review private paths before sharing.'),
       status,
     ]),
-    body,
+    compact ? null : body,
   ]);
 }
 
-N.reports = { panel };
+const instructions = [
+  'For a requested written report, gather measured evidence with a few bounded read-only queries. A report is your final Markdown answer. Do not use ui.report, save functions, or live query cards. Use ui.preview only if a tile is also requested.',
+  'Start with # Title on its own line. Write one complete document without an enclosing code fence. Include scope, generation and scan coverage, measured file paths with units in a table, findings and prioritized recommendations with verification steps. Distinguish allocated from logical bytes. Explain uncertainties and avoid promising recoverable space.',
+  'For charts use fenced mermaid xychart-beta with simple labels and measured numbers in the same order. Give units in the text and supply the numbers in a table. Add a plain Mermaid flowchart for decisions. No remote assets, HTML, styles, directives or links. Example syntax only, replace values with measurements:',
+  '```mermaid\nxychart-beta\n  x-axis [Cache, Build]\n  bar [5, 8]\n```',
+  '```mermaid\nflowchart TD\n  A[Check ownership] --> B[Verify backups]\n```',
+].join('\n');
+
+const draft =
+  'Write a Markdown disk usage report starting with # Title. Include scan scope and limitations, a table of the largest files with paths and allocated sizes, a fenced Mermaid xychart-beta bar chart using those measurements, a Mermaid flowchart for deciding what to review, and prioritized recommendations with checks before any cleanup.';
+
+function draftButton(composer) {
+  return h(
+    'button.btn.write-report',
+    {
+      title: 'Draft a report request to edit before sending',
+      onclick() {
+        const previous = composer.value;
+        if (!previous.startsWith(draft))
+          composer.value =
+            draft +
+            (previous ? '\n\nAdditional context:\n' + previous : '\n\n');
+        composer.focus();
+        composer.setSelectionRange(
+          composer.value.length,
+          composer.value.length,
+        );
+      },
+    },
+    'Write report',
+  );
+}
+
+function isReport(text) {
+  return /^\s*#\s+\S/.test(text) || /^ *(?:```|~~~)mermaid\b/m.test(text);
+}
+
+function finish(reply, source, partial) {
+  if (isReport(source)) N.clear(reply).appendChild(panel(source, partial));
+  else
+    reply.append(
+      h(
+        'button.btn.report-answer',
+        {
+          onclick: (event) =>
+            event.currentTarget.replaceWith(panel(source, partial, true)),
+          title: 'Download the final reply as a static document',
+        },
+        'Export answer…',
+      ),
+    );
+}
+
+N.reports = { panel, paper, instructions, draftButton, isReport, finish };

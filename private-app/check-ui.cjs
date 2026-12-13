@@ -44,7 +44,7 @@ const recording = [
         { kind: 'tool', id:'history', name:'eval', status:'success',
           result: JSON.stringify({preview:'shown', spec:{title:'History',blocks:[{kind:'actions'}]},
             results:[{rows:[{path:'/demo/<img>',alloc:1024}],total:1}]}) },
-        { kind: 'text', id: 'answer', text: 'Recorded reply' },
+        { kind: 'text', id: 'answer', text: '# Recorded reply\n\nSummary' },
       ],
     },
   },
@@ -104,6 +104,7 @@ const mods = {
     list: async () => savedThreads.slice(),
     transcript: async (id) => (id === 'old' ? recording : []),
     async open(key, options) {
+      if (options) assert.match(options.system, /xychart-beta/);
       let row = savedThreads.find((t) => t.key === key);
       if (!row) {
         row = { id: 's' + savedThreads.length, key, title: options.title };
@@ -198,6 +199,11 @@ async function test() {
   assert.match(doc.querySelector('.recorded-preview').textContent, /History.*<img>/);
   assert(!doc.querySelector('.recorded-preview button, .recorded-preview img'));
   assert(!actions.includes('q.runMany'));
+  assert.equal(download, undefined);
+  doc.querySelector('.disk-report .report-md').click();
+  await until(() => download);
+  assert.equal(download.data, '# Recorded reply\n\nSummary');
+  download = null;
   const add = doc.querySelector('.new-thread');
   const menu = doc.querySelector('.thread-actions');
   function choose(action) {
@@ -402,6 +408,39 @@ async function test() {
   assert.equal(parts.querySelectorAll('.evalcard').length, 1);
   assert.equal(parts.lastElementChild.querySelector('b').textContent, 'End');
   await until(() => !add.disabled);
+  parts.querySelector('.report-answer').click();
+  assert.equal(parts.querySelectorAll('.report-md').length, 1);
+  assert.equal(parts.lastElementChild.querySelector('b').textContent, 'End');
+  box.value = 'Only review test fixtures.';
+  const draft = doc.querySelector('.write-report');
+  draft.click();
+  const request = box.value;
+  draft.click();
+  assert.match(request, /xychart-beta.*\n\nAdditional context:\nOnly review test fixtures\./);
+  assert.equal(box.value, request);
+  assert.equal(turns.length, 5);
+  const report = '# Disk review\n\n**Findings**\n\n|path|alloc|\n|---|---|\n|/demo/test|4096|\n\n```query\nfiles().top(3)\n```';
+  stream = null;
+  download = null;
+  const before = actions.filter((action) => action.startsWith('q.')).length;
+  send('stream');
+  await until(() => stream);
+  const output = doc.querySelector('.msg:last-child .parts');
+  stream.onAnswer({
+    parts: sequence.slice(0,-1).concat({ kind: 'text', id: 'report', text: report, streaming: true }),
+  });
+  await until(() => output.querySelector('.report-paper table'));
+  assert(!output.querySelector('.report-md, .inline-card'));
+  stream.resolve({text:'Before\n\n' + report, truncated:true});
+  await until(() => !add.disabled && output.querySelector('.report-md'));
+  assert.equal(output.querySelector('.report-head b').textContent, 'Partial report');
+  assert(!download);
+  output.querySelector('.report-md').click();
+  await until(() => download);
+  assert.equal(download.data, report);
+  assert.equal(download.filename, 'ncdu-disk-review.md');
+  assert.equal(actions.filter((action) => action.startsWith('q.')).length, before);
+  console.log('Report drafts, ordered stream, static replay, partial output and isolated download passed');
   auto.click();
   async function ask(code) {
     const n = turns.length;

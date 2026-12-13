@@ -124,6 +124,7 @@ var ui = {
 // fx: direct calls for runtime probing (guide 01 §4). Each one is bounded and each one
 // reports what it read, so the model can reason about cost.
 var fx = {
+  snapshots: function () { return rpc('scan.list', {}); },
   status: function () { return rpc('scan.status', {}); },
   errors: function () { return rpc('scan.errors', {}); },
   stat: function (p) {

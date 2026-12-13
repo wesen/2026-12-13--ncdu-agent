@@ -131,3 +131,55 @@ Run `cd disk-scan && go test -race ./...`. Inspect the interrupted HTTP test, th
 ### Technical details
 
 Parent f862ae2. Each request receives a global sequence within its upload. Replay sends identical JSON for server-side digest verification.
+
+## Step 3: Publish validated batches into SQLite and query completed snapshots
+
+I removed the host reader from Slop in 078e3468, then replaced the private actor with HTTP routes and a read-only query index. The archive producer is in 3d3b153.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Publish validated batches into SQLite and query completed snapshots.
+
+**Inferred user intent:** Collect metadata independently while retaining the workbench, query API and owner control.
+
+### What I did
+
+Deleted hostfs configuration, wiring and module code. Added migration 005, route handlers, receipts, completion checks, source selectors and the waiting UI.
+
+### Why
+
+Keep the same SQL planner for both the workbench and agent. Retain immutable migration files for installed stores.
+
+### What worked
+
+Slop build and tests with `-tags sqlite_fts5` passed for actor, config, host and doors. All 68 Node tests passed. The live receiver accepted 8 files and 3 directories.
+
+### What didn't work
+
+The first CLI publication returned `POST /scans: HTTP 403`. I had read claims.ncdu.source. Slop already selects the running app in `pkg/actor/actor.go` so the correct field is claims.source.
+
+### What I learned
+
+The actor SQLite binding accepted json_each with one bound JSON array. A 912,001-byte array of 12,000 synthetic rows published in 0.554 s including Go startup, opening, directory batch and completion.
+
+### What was tricky to build
+
+A late completion must preserve the newer default generation. I selected max complete gen and tested completion in reverse order.
+
+### What warrants a second pair of eyes
+
+Review fixed SQL identifiers, path validation, claim checks on every route and root count checks. A publisher is trusted to report truthful amounts.
+
+### What should be done in the future
+
+Measure sustained performance separately. This synthetic sample uses short unique paths on a small database.
+
+### Code review instructions
+
+Run `cd ncdu-app && pnpm test`. Read `lib/ingest.js` beside `test/disk.test.js` and follow the snapshot from components.js into disk.js.
+
+### Technical details
+
+Each batch writes normalized rows and a SHA-256 receipt in a single actor turn. Exact retries after completion return the same generation. GET progress is scoped by ID and source.

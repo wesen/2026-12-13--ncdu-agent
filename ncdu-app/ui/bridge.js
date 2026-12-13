@@ -150,7 +150,7 @@
       });
     }).then(function (st) {
       state.status = st;
-      state.disk = st.provider === 'hostfs';
+      state.disk = st.provider === 'upload';
       state.gen = state.disk ? st.current : st.current || st.gen || 0;
       state.ready = true;
       return loadTiles();
@@ -158,7 +158,7 @@
   }
 
   function rescan(seed) {
-    return call('scan.start', state.disk ? {} : { provider: 'fake', seed: seed || 42 }).then(function (r) {
+    return call('scan.start', { provider: 'fake', seed: seed || 42 }).then(function (r) {
       toast('rescanning into generation ' + r.gen + '…');
       return r;
     });

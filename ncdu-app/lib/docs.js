@@ -72,6 +72,7 @@
     groups: 'const q = files().groupBy("ext").orderBy("alloc","desc").limit(5)\nreturn ui.preview({title:"Extensions",blocks:[ui.table(q)]})',
   };
   var topics = {
+    snapshots: ['Use await fx.snapshots() to list published uploads. source("laptop").latest().files() follows one source. source("laptop").at(7).dirs("/demo") pins a generation in a query or tile. Plain queries and fx.stat use the highest completed generation.'],
     files: ['files() selects all indexed file entries. tree(path) selects a subtree. Fields: ' + IR.STRUCTURED_FIELDS.entries.join(', ') + '. .top(n) sorts by size. For allocated bytes use .orderBy("alloc","desc").limit(n).', 'largest-files'],
     dirs: ['dirs("/demo") selects a directory and descendants. Fields: ' + IR.STRUCTURED_FIELDS.dirs.join(', ') + '. Overlapping directories double count. For last modified use .limit(n).withActivity().', 'directory-activity'],
     filters: ['.where(field, comparison, value) before limit. Comparisons: ' + IR.CMPS.join(', ') + '. Use an array for in. No JS predicates. .under(path) for one subtree.', 'filters'],

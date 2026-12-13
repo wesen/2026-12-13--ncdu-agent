@@ -1,11 +1,6 @@
 const sql = use('sql');
 const workbench = require('./lib/workbench.js');
-const index = require('./lib/disk.js').scanner(
-  sql,
-  use('alarm'),
-  use('hostfs'),
-  use('time'),
-);
+const index = require('./lib/disk.js').index(sql);
 defineActor({
   actions: Object.assign(
     workbench.actions(
@@ -18,22 +13,11 @@ defineActor({
       'admin',
     ),
     {
-      'scan.start': {
-        requires: 'admin',
-        run(ctx) {
-          return index.start(ctx);
-        },
-      },
+      'scan.list': { requires: 'admin', run: () => index.snapshots() },
       'scan.status': {
         requires: 'admin',
         run() {
           return index.status();
-        },
-      },
-      'scan.cancel': {
-        requires: 'admin',
-        run(ctx, args) {
-          return index.cancel(ctx, args.gen);
         },
       },
       'q.run': {
@@ -85,9 +69,5 @@ defineActor({
       },
     },
   ),
-  alarms: {
-    'scan.step'(ctx, data) {
-      return index.step(ctx, data);
-    },
-  },
+  http: require('./lib/ingest.js').routes(sql, require('crypto')),
 });

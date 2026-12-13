@@ -33,10 +33,8 @@
         view === 'inspector' || view.indexOf('tile:') === 0)) {
       var st = s.status;
       var message = st.state === 'running'
-        ? 'Building the first index. This view will load automatically when the scan finishes.'
-        : !st.available ? 'Disk access is unavailable.'
-        : (st.state === 'failed' ? 'The scan failed. ' : st.state === 'cancelled' ? 'Scan cancelled. ' : '') +
-          'Choose Scan directory to build the first index.';
+        ? 'Receiving a snapshot. This view will load after publication.'
+        : 'Publish a snapshot with disk-scan to load this view.';
       N.clear(el).appendChild(h('div.empty.index-wait', message));
       return;
     }
@@ -132,17 +130,15 @@
     if (totals) label += ' · ' + N.fmt.bytes(totals.alloc) + ' allocated' + (totals.scanned === 2 ? ' · partial' : '');
     if (busy) {
       if (!s.gen) label = 'Building first index';
-      var phase = {walk: 'Scanning', account: 'Accounting for hard links', rollup: 'Calculating directory totals'};
-      label += ' · ' + (phase[st.phase] || st.phase) + ' · ' + N.fmt.count(st.walked) + ' entries visited';
+      label += ' · Upload · ' + N.fmt.count(st.walked) + ' rows received';
     }
     if (st.state === 'failed') label += ' · scan failed';
-    document.getElementById('status').textContent = label;
+    document.getElementById('status').textContent = (st.source ? st.source + ' · ' : '') + label;
     var button = document.getElementById('rescan');
     if (!s.disk) return;
-    button.textContent = busy ? 'Cancel scan' : s.gen ? 'Rescan' : 'Scan directory';
-    button.disabled = !busy && !st.available;
+    button.textContent = 'Refresh';
     clearTimeout(poll);
-    if (busy) poll = setTimeout(refresh, 2500);
+    if (busy || !s.gen) poll = setTimeout(refresh, 2500);
   }
 
   function refresh() {
@@ -180,12 +176,7 @@
     });
     var rescan = document.getElementById('rescan');
     if (rescan) rescan.addEventListener('click', function () {
-      if (N.bridge.state.disk) {
-        var st = N.bridge.state.status;
-        var job = st.state === 'running' ? N.bridge.call('scan.cancel', {gen: st.gen}) : N.bridge.rescan();
-        job.then(refresh).catch(function (e) { N.bridge.toast(e.message, true); });
-        return;
-      }
+      if (N.bridge.state.disk) return refresh();
       N.bridge.rescan(42).then(function () {
         setTimeout(function () { location.reload(); }, 2500);
       }).catch(function (e) { N.bridge.toast(e.message, true); });

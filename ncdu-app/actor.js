@@ -57,7 +57,7 @@ function writeIndex(gen, idx) {
 // work in slices so no turn exceeds its budget.
 function startScan(ctx, args) {
   const provider = (args && args.provider) || 'fake';
-  if (provider !== 'fake') ctx.fail('unavailable', 'only the fake provider is implemented; hostfs needs a slop module (see design-doc/01 §9)');
+  if (provider !== 'fake') ctx.fail('unavailable', 'only the fake provider is implemented');
   const seed = (args && args.seed) || DEFAULT_SEED;
   const gen = (sql.one('SELECT coalesce(max(gen), 0) + 1 AS n FROM fs_gen') || { n: 1 }).n;
   const specHash = 'seed:' + seed;

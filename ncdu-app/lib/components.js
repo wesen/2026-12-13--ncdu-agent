@@ -88,6 +88,7 @@
       }
       function irWithCfg() {
         var out = withCfg(node, resolved());
+        if (env.snapshot) out.snapshot = env.snapshot;
         if (s.activity) out.activity = true;
         return out;
       }
@@ -282,7 +283,22 @@
         defined: function () { return Object.keys(fragments); },
       },
     };
-    if (env.disk) runtime.help = docs.help;
+    if (env.disk) {
+      runtime.help = docs.help;
+      runtime.source = function (name) {
+        function select(snapshot) {
+          var r = makeRuntime(Object.assign({}, env, {snapshot: snapshot}));
+          return {files: r.files, dirs: r.dirs, tree: r.tree};
+        }
+        return {
+          latest: function () { return select({source: name}); },
+          at: function (gen) {
+            if (!Number.isSafeInteger(gen) || gen < 1) throw new Error('Expected a generation number');
+            return select({source: name, gen: gen});
+          },
+        };
+      };
+    }
     return runtime;
   }
 

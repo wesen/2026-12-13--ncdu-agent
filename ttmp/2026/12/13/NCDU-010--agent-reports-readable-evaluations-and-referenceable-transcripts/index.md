@@ -1,7 +1,7 @@
 ---
 Title: Agent reports, readable evaluations and referenceable transcripts
 Ticket: NCDU-010
-Status: active
+Status: complete
 Topics:
     - chat
     - agent
@@ -14,7 +14,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-13T10:37:52.649751586-05:00
+LastUpdated: 2026-12-13T10:56:13.980320221-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -32,7 +32,7 @@ Improve the NCDU disk agent from a retained two-round report session. Surface re
 
 ## Status
 
-Current status: **active**
+Current status: **complete**
 
 ## Topics
 

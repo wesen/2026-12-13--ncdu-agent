@@ -182,3 +182,55 @@ Inspect `private-app/reports/reports.mjs` and `ncdu-app/ui/main.js`. Review `pri
 ### Technical details
 
 The report key combines the session and answer ID with a round fallback. The layout contains a view name. Only the local in-memory index contains the report text.
+
+## Step 4: Verify the UI, exports and local deployment
+
+I exercised the saved and live paths with synthetic data. I kept the real conversation read-only and did not send it back to the model.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Verify the UI, exports and local deployment.
+
+**Inferred user intent:** Make report conversations easier to review, cite, copy and revisit without changing tool execution authority.
+
+### What I did
+
+I ran the app tests, isolated page tests, headless Chromium exports and disposable Slop smoke. I deployed to both local profiles using the existing launcher.
+
+### Why
+
+A passing query test cannot establish that a workbench can render and export a report, or that viewer isolation survives deployment.
+
+### What worked
+
+All 69 app tests passed. Chromium saved Markdown, HTML and a multipage PDF and rendered diagrams without external requests. The Slop smoke passed guest denial, source isolation, replay, restart and retained-result checks.
+
+### What didn't work
+
+I originally parsed the worker overview with `JSON.parse`. It failed with `Unexpected token 's'` because ordinary results are YAML. I verified the YAML fields instead and reran the isolated page successfully.
+
+### What I learned
+
+The preview envelope uses JSON and ordinary output is text. Tests should follow the user-visible representation for each.
+
+### What was tricky to build
+
+Clipboard permission varies by host. The bundled tests simulate success and denial and verify the manual fallback without touching the system clipboard.
+
+### What warrants a second pair of eyes
+
+Report detection uses an initial level-one heading or a Mermaid fence. Other prose retains Export answer. No fresh inference benchmark was run.
+
+### What should be done in the future
+
+For the next evaluation compare timeout counts and calls to the first useful report on matched data. Keep the five-second actor deadline visible.
+
+### Code review instructions
+
+Review `ff763b0`, `c283bd7` and `d2d5a63` in order. Run `pnpm test` in ncdu-app and `python3 private-app/smoke.py` from the root. Run `private-app/check-reports.py` with Playwright and a local Chromium executable.
+
+### Technical details
+
+`private-app/run.sh deploy --profile home` activated snapshot 4. `private-app/run.sh deploy` activated snapshot 18. The launcher checked active version and failure flags on both local mounts. Neither existing profile was restarted.

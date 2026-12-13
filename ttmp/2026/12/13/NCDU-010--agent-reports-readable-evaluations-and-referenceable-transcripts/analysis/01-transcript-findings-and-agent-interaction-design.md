@@ -14,8 +14,16 @@ Owners: []
 RelatedFiles:
     - Path: repo://ncdu-app/lib/components.js
       Note: Filter and source normalization
+    - Path: repo://ncdu-app/ui/agent.js
+      Note: Live stream and completion
     - Path: repo://ncdu-app/ui/eval-worker.js
       Note: Date and metadata helpers
+    - Path: repo://ncdu-app/ui/threads.js
+      Note: Transcript exports and history
+    - Path: repo://private-app/check-ui.cjs
+      Note: Bundled regression coverage
+    - Path: repo://private-app/reports/reports.mjs
+      Note: Viewer report index
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-13T10:37:52.881532468-05:00

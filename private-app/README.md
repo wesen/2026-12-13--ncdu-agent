@@ -107,3 +107,11 @@ cannot be undone. It does not remove the selected scan directory.
 Close the dedicated browser profile and clear its site data separately.
 Backups and storage-level recovery are outside logical deletion. Keep guest access and sharing disabled. This development launcher trusts
 the local OS account, reviewed worktrees and the selected directory's parent.
+
+## Reading an agent turn
+
+Use the Slop runtime with commit `09122140` or later for ordered streaming.
+Refresh the workbench after upgrading. The page renders provider thinking when
+available, assistant text and eval calls in creation order. Open an eval to
+inspect its code and local result. Scroll up to pause automatic following.
+**Latest ↓** resumes it. **Expand** enlarges the pane and Escape restores it.

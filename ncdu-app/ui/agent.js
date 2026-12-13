@@ -154,29 +154,137 @@
     var auto = h('input#agent-auto', { type: 'checkbox', autocomplete: 'off' });
     auto.checked = false;
     var composer = h('textarea.composer', { rows: 2, placeholder: 'ask about the disk — or write JavaScript yourself (eval runs with the API in scope)' });
-    var log = h('div.chat-log');
-    var sendBtn = h('button.btn.primary', 'send');
-    var stopBtn = h('button.btn', { disabled: true }, 'stop');
+    var transcript = h('div.transcript');
+    var log = h('div.chat-log', {tabIndex: 0, 'aria-label': 'Conversation'}, transcript);
+    var jump = h('button.btn.jump', {hidden: true}, 'Latest ↓');
+    var expand = h('button.btn', 'Expand');
+    var sendBtn = h('button.btn.primary', 'Send');
+    var stopBtn = h('button.btn', { disabled: true }, 'Stop');
     var ctl = null, session = null, current = null;
+    var following = true;
+    function follow() {
+      if (following) log.scrollTop = log.scrollHeight;
+    }
+    function latest() {
+      following = true;
+      jump.hidden = true;
+      follow();
+    }
+    log.addEventListener('scroll', function () {
+      if (!log.clientHeight) return;
+      // scrollTop can be fractional, the other two metrics round to CSS pixels.
+      following = log.scrollHeight - log.clientHeight - log.scrollTop <= 1;
+      jump.hidden = following;
+    });
+    jump.onclick = latest;
+    if (root.ResizeObserver) {
+      var resize = new ResizeObserver(follow);
+      resize.observe(log);
+      resize.observe(transcript);
+    }
+    function focusChat(on) {
+      chat.classList.toggle('expanded', on);
+      expand.textContent = on ? 'Restore' : 'Expand';
+      requestAnimationFrame(follow);
+    }
+    expand.onclick = function () { focusChat(!chat.classList.contains('expanded')); };
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && chat.classList.contains('expanded')) focusChat(false);
+    });
 
     N.clear(el).appendChild(chat = h('div.view.chat', [
-      h('div.view-hd', [
-        h('h2', 'Agent'),
-        disk ? h('div.toolbar', [
-          h('label', ['DeepSeek 4.1 Flash · ', effort]),
-          h('label', [auto, ' Auto · run read-only queries and send results including paths to Lunaroute']),
-        ]) : null,
-        h('p.muted', disk ? (N.bridge.state.agentAvailable ? 'Chat sends your prompt to Lunaroute. /eval stays local.' : 'Model access is off. /eval stays local.') : N.bridge.state.agentAvailable ? 'one tool: eval. Every number it reports came from a call you can read.' : 'no model here: the eval box still works (the agent capability is off for this viewer)'),
+      h('div.chat-head', [
+        disk ? h('label', ['DeepSeek 4.1 Flash ', effort]) : h('b', 'Agent'),
+        disk ? h('label.auto-label', {title: 'Run read-only queries and share their results, including paths, without asking'}, [auto, ' Auto · share results with Lunaroute']) : null,
+        jump, expand,
       ]),
       log,
       h('div.chat-input', [composer, h('div.chat-buttons', [sendBtn, stopBtn])]),
-      h('p.muted.hint', disk ? '/eval return await files().top(5).run() · Ctrl+Enter sends' : 'try: what are the 5 biggest files, and which of them are broken? · ctrl+enter sends'),
     ]));
 
     function say(who, node) {
-      log.appendChild(h('div.msg.' + who, [h('div.who', who === 'you' ? 'you' : who === 'agent' ? 'agent' : 'eval'), node]));
-      log.scrollTop = log.scrollHeight;
+      transcript.appendChild(h('div.msg.' + who, [h('div.who', who === 'you' ? 'you' : who === 'agent' ? 'agent' : 'eval'), node]));
+      follow();
       return node;
+    }
+
+    // Slop already reduces patches and reconnect snapshots into ordered parts.
+    // Keep the DOM nodes keyed so an update cannot replace a pending approval.
+    function startTurn() {
+      var parts = h('div.parts');
+      var status = h('div.turn-status', {role: 'status'}, 'Connecting…');
+      say('agent', h('div', [parts, status]));
+      var nodes = new Map(), frame = 0, answer = null;
+      function tool(id) {
+        var key = 'tool:' + id;
+        if (!nodes.has(key)) {
+          var card = h('details.evalcard', {open: true}, [
+            h('summary.eval-hd', [h('b', 'eval'), h('span.muted', 'preparing…')]),
+            h('pre.tool-code'), h('pre.eval-out'),
+          ]);
+          nodes.set(key, card);
+          parts.appendChild(card);
+        }
+        return nodes.get(key);
+      }
+      function paint(done) {
+        frame = 0;
+        if (!answer) return;
+        answer.parts.forEach(function (p, index) {
+          var key = p.kind + ':' + p.id;
+          var node = nodes.get(key);
+          if (p.kind === 'tool') {
+            node = tool(p.id);
+            if (!node.dataset.local) {
+              node.querySelector('b').textContent = p.name || 'eval';
+              node.querySelector('.muted').textContent = p.status;
+              node.querySelector('.tool-code').textContent = typeof p.input === 'string' ? p.input : p.input?.code || JSON.stringify(p.input, null, 2) || '';
+              node.querySelector('.eval-out').textContent = p.error || (typeof p.result === 'string' ? p.result : JSON.stringify(p.result, null, 2)) || '';
+            }
+          } else {
+            if (!node) {
+              node = p.kind === 'thinking'
+                ? h('details.thinking', {open: true}, [h('summary', 'Thinking'), h('div.thought')])
+                : h('div.reply');
+              nodes.set(key, node);
+            }
+            var final = done || !p.streaming;
+            if (node.lastText !== p.text || node.final !== final) {
+              node.lastText = p.text;
+              node.final = final;
+              if (p.kind === 'thinking') {
+                node.querySelector('.thought').textContent = p.text;
+                node.querySelector('summary').textContent = final ? 'Thinking' : 'Thinking…';
+              } else {
+                // Avoid re-running live query cards for every token.
+                N.clear(node).appendChild(final ? renderAnswer(p.text) : h('div.answer.md', {html: N.md.render(p.text).html}));
+              }
+            }
+          }
+          if (parts.children[index] !== node) parts.insertBefore(node, parts.children[index] || null);
+        });
+        var last = answer.parts[answer.parts.length - 1];
+        status.textContent = !last ? 'Waiting for the model…' : last.kind === 'tool' ? 'Query · ' + last.status : last.kind === 'thinking' ? 'Thinking…' : 'Writing…';
+        follow();
+      }
+      return {
+        decisions: new Set(),
+        tool: tool,
+        update: function (a) {
+          answer = a;
+          if (!frame) frame = requestAnimationFrame(function () { paint(false); });
+        },
+        finish: function (result, error) {
+          if (frame) cancelAnimationFrame(frame);
+          paint(true);
+          status.remove();
+          if (result && !answer?.parts.some(function (p) { return p.kind === 'text'; }) && result.text)
+            parts.appendChild(renderAnswer(result.text));
+          if (result?.truncated) parts.appendChild(h('p.muted', 'Round limit reached.'));
+          if (error) parts.appendChild(h('div.blockerr', error.message || String(error)));
+          follow();
+        },
+      };
     }
 
     function evalCard(input) {
@@ -192,36 +300,51 @@
         var turn = current;
         function finish(ok) {
           buttons.remove();
-          turn.decline = null;
+          turn.decisions.delete(decline);
           resolve(ok && current === turn);
         }
-        turn.decline = function () { finish(false); };
+        var decline = function () { finish(false); };
+        turn.decisions.add(decline);
         var buttons = h('div.toolbar', [
           h('button.btn.primary', { onclick: function () { finish(true); } }, label),
-          h('button.btn', { onclick: turn.decline }, 'Decline'),
+          h('button.btn', { onclick: decline }, 'Decline'),
         ]);
         card.appendChild(buttons);
-        log.scrollTop = log.scrollHeight;
+        card.open = true;
+        follow();
       });
     }
 
-    async function runTool(input, model) {
-      var card = evalCard(input);
-      say('eval', card);
+    async function runTool(input, model, callId) {
       var code = String(input.code || '');
       var turn = current;
-      if (disk && model) {
-        card.querySelector('.muted').textContent = auto.checked ? 'auto' : 'review';
-        card.querySelector('.eval-out').textContent = code;
-        if (!auto.checked && !await approve(card, 'Run read-only query')) return 'User declined. Stop.';
-        card.querySelector('.muted').textContent = 'running…';
+      var card = model ? turn.tool(callId) : say('eval', evalCard(input));
+      var label = card.querySelector('.muted');
+      if (model) {
+        card.dataset.local = 'true';
+        card.querySelector('.tool-code').textContent = code;
+        card.querySelector('b').textContent = input.note || 'eval';
+        if (disk && !auto.checked) {
+          label.textContent = 'review';
+          if (!await approve(card, 'Run read-only query')) {
+            label.textContent = 'declined';
+            return 'User declined. Stop.';
+          }
+        }
       }
+      label.textContent = 'running…';
+      follow();
       var r = await evalCode(code, model);
-      card.querySelector('.muted').textContent = (r.ms || 0) + ' ms';
+      label.textContent = (r.ok ? '' : 'error · ') + (r.ms || 0) + ' ms';
       card.querySelector('.eval-out').textContent = r.text || '(no value)';
       if (disk && model) {
-        if (turn !== current || turn.stopped || (!auto.checked && !await approve(card, 'Send this result to Lunaroute'))) return 'Result withheld. Stop.';
+        if (turn !== current || turn.stopped || (!auto.checked && !await approve(card, 'Send this result to Lunaroute'))) {
+          label.textContent = 'withheld';
+          return 'Result withheld. Stop.';
+        }
+        if (r.ok && following) card.open = false;
       }
+      follow();
       return r.ok ? r.text : 'error: ' + r.text;
     }
 
@@ -229,9 +352,9 @@
       name: 'eval',
       description: 'Run JavaScript against the ncdu API. Use `return` to return a value. Every number must come from a call.',
       inputSchema: { type: 'object', properties: { code: { type: 'string' }, note: { type: 'string' } }, required: ['code'] },
-      execute: function (input) {
+      execute: function (input, ctx) {
         if (!current || current.stopped) return Promise.reject(new Error('no message is running in this page'));
-        return runTool(input, true);
+        return runTool(input, true, ctx.callId);
       },
     }];
 
@@ -270,17 +393,18 @@
       var text = composer.value.trim();
       if (!text || ctl) return;
       composer.value = '';
+      latest();
       if (/^\/eval\s/.test(text)) {
         say('you', h('span', text));
-        var out = await runTool({ code: text.replace(/^\/eval\s/, ''), note: 'manual eval' });
+        await runTool({ code: text.replace(/^\/eval\s/, ''), note: 'manual eval' });
         return;
       }
       say('you', h('span', text));
-      ctl = { abort: function () { if (session) session.stop(); } };
+      ctl = new AbortController();
       effort.disabled = true;
       stopBtn.disabled = false;
-      var out = say('agent', h('div.muted', 'thinking…'));
-      current = {};
+      current = startTurn();
+      sendBtn.disabled = true;
       try {
         if (!N.bridge.state.agentAvailable) throw new Error('the agent capability is off for this viewer');
         session = session || await N.bridge.agent.open(disk ? 'ncdu:disk:' + effort.value : 'ncdu:main:default', {
@@ -292,23 +416,37 @@
         var context = disk ? 'Private read-only metadata index' : 'index: gen ' + N.bridge.state.gen + ' · ' + (N.bridge.state.status ? N.bridge.state.status.files + ' files, ' + bytes(N.bridge.state.status.bytes) : '');
         var r = await session.send(text, {
           context: context,
-          signal: ctl && ctl.signal,
-          onText: function (e) { N.clear(out).appendChild(renderAnswer(e.text)); log.scrollTop = log.scrollHeight; },
+          signal: ctl.signal,
+          onAnswer: current.update,
         });
-        N.clear(out).appendChild(renderAnswer(r.text));
-        if (r.truncated) out.appendChild(h('p.muted', '(the run hit its round limit)'));
+        current.finish(r);
       } catch (e) {
-        N.clear(out).appendChild(h('div.blockerr', [h('b', e.code || 'error'), h('p', e.message || String(e))]));
-      } finally { if (current.decline) current.decline(); effort.disabled = false; ctl = null; stopBtn.disabled = true; current = null; }
+        current.finish(null, e);
+      } finally {
+        current.decisions.forEach(function (decline) { decline(); });
+        effort.disabled = false;
+        sendBtn.disabled = false;
+        ctl = null;
+        stopBtn.disabled = true;
+        current = null;
+      }
     }
 
     sendBtn.addEventListener('click', send);
-    stopBtn.addEventListener('click', function () { if (current) current.stopped = true; if (current && current.decline) current.decline(); if (ctl) ctl.abort(); });
+    stopBtn.addEventListener('click', function () {
+      if (!current) return;
+      current.stopped = true;
+      current.decisions.forEach(function (decline) { decline(); });
+      ctl.abort();
+    });
     composer.addEventListener('keydown', function (e) {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); send(); }
     });
 
-    say('agent', h('div.muted', 'Ask something, or use the eval box: `/eval return await files().top(3).run()`'));
+    say('agent', h('div.muted', [
+      disk ? (N.bridge.state.agentAvailable ? 'Chat sends prompts to Lunaroute. ' : 'Model access is off. ') : '',
+      'Run locally with ', h('code', '/eval return await files().top(3).run()'), ' · Ctrl+Enter sends',
+    ]));
     return el;
   }
 

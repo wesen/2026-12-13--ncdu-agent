@@ -325,3 +325,61 @@ Inspect ncdu-app/ui/agent.js, private-app/worker.py and private-app/actor.js tog
 ### Technical details
 
 The read list contains q.run, q.explain, scan.status, scan.errors, file.stat and tile.list. File contents, shell access, scan controls and tile writes are absent from this list. The private actor rejects JavaScript predicates and validates query bindings before saving them. Manual /eval remains local.
+
+## Step 6: Render ordered streaming parts in the dock
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> also make the agent streaming readable, somehow the scrolling is off and all that. Copy the work in some of the other use(agent) examples in ~/code/wesen/slop-computer , i think maybe bench is one of the newer ones?
+
+**User follow-up (verbatim)**
+
+> stream and thinking and tool calls in chronological order, etc...
+
+**Assistant interpretation** Make provider thinking, assistant text and eval activity readable as they arrive. Respect the user's reading position.
+
+**Inferred user intent** Follow a multistep investigation without losing a prior paragraph or an active approval.
+
+### What I did
+
+Read web/bench/src/ui/threads.js, web/bench/src/agent/agent.js, apps/grove/agent.js and apps/pinboard/js/agent.js in slop-computer. Bench schedules one paint per animation frame and checks whether the reader is following the end. The original disk UI scrolled on every chunk and placed a single combined answer above every tool.
+
+Slop commit 09122140 exposes the runtime's existing Answer through session.send's onAnswer callback. The workbench keys DOM nodes by part kind and identifier. An eval's execution callback and timeline entry share the same call ID. Only the execution callback runs the tool. A streamed Markdown fragment renders live cards once the segment finishes.
+
+### Why
+
+The text callback concatenates text segments, so it cannot recover their positions relative to calls. The central timeline already handles event order, argument patches, deduplication and snapshot replacement. Bench or Grove can reuse the new callback. The app needs no private copy of the reducer.
+
+### What worked
+
+A Node probe loaded Slop's Timeline, accepted a synthetic run event and produced an empty parts array. The test DOM delivered animation frames. All 38 Slop runtime tests, 68 workbench tests and the disposable integration run passed. Ordered snapshots covered thinking, text, tools and further text. The synthetic scroll test held the offset at 120 during growth, jumped to 700, then followed to 750. The live profile accepted snapshot 5 and retained the first generation.
+
+### What didn't work
+
+The former layout kept a tall header and hint in the short dock. It also painted the reply in muted text. The new layout keeps the controls compact, uses normal foreground text and offers an expanded pane.
+
+### What I learned
+
+An agent tool can begin executing before the page observes the corresponding timeline update. The execution path needs to be able to create its own view by ID first.
+
+### What was tricky to build
+
+Applying a fresh snapshot must preserve the buttons of the current tool and the open state of earlier steps. The paint pass reuses nodes and moves them into timeline order. The terminal callback flushes pending updates even when animation frames are suspended.
+
+### What warrants a second pair of eyes
+
+jsdom has no layout engine or ResizeObserver. Tests supply scroll geometry, so browser-native wheel, resize and focus behavior still need interactive verification. Provider reasoning only appears for models that emit it.
+
+### What should be done in the future
+
+Check long live sessions on a narrow screen with an interactive browser.
+
+### Code review instructions
+
+Review web/runtime/src/agent.ts and web/runtime/test/agent.test.ts in PR 69, then startTurn in ncdu-app/ui/agent.js. Inspect the synthetic interleaved turn in private-app/check-ui.cjs. Run pnpm test in each source package.
+
+### Technical details
+
+The end test allows one CSS pixel for fractional scrollTop and rounded height readings. The transcript observer follows asynchronous tile growth only while pinned. Expand uses fixed positioning within the app frame. Stop aborts the send and declines pending decisions.

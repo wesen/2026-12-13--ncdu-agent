@@ -11,12 +11,14 @@ const dir =
 const read = (path) => fs.readFileSync(dir + '/' + path, 'utf8');
 const dom = new JSDOM(read('index.html'), {
   runScripts: 'outside-only',
+  pretendToBeVisual: true,
   url: 'http://apps.localhost/ncdu',
 });
 const w = dom.window,
   doc = w.document;
 const actions = [],
   turns = [];
+let stream;
 const mods = {
   slop: {
     async call(action, args) {
@@ -37,8 +39,22 @@ const mods = {
   agent: {
     async open(key, options) {
       return {
-        async send(code) {
-          const text = await options.tools[0].execute({ code });
+        async send(code, { onAnswer }) {
+          if (code === 'stream')
+            return new Promise((resolve) => {
+              stream = { onAnswer, resolve };
+            });
+          const callId = 'call-' + turns.length;
+          const part = {
+            kind: 'tool',
+            id: callId,
+            name: 'eval',
+            input: { code },
+            status: 'requested',
+          };
+          onAnswer({ parts: [part] });
+          const text = await options.tools[0].execute({ code }, { callId });
+          onAnswer({ parts: [{ ...part, status: 'success', result: text }] });
           turns.push({ key, text });
           return { text };
         },
@@ -132,6 +148,68 @@ async function test() {
   button().nextSibling.click();
   await until(() => turns.length === 5);
   assert.match(turns[4].text, /declined/);
+  const log = doc.querySelector('.chat-log');
+  let height = 600,
+    top = 400;
+  Object.defineProperties(log, {
+    scrollHeight: { get: () => height },
+    clientHeight: { get: () => 200 },
+    scrollTop: {
+      get: () => top,
+      set: (v) => {
+        top = Math.min(height - 200, v);
+      },
+    },
+  });
+  send('stream');
+  await until(() => stream);
+  const parts = doc.querySelector('.msg:last-child .parts');
+  const a = { kind: 'thinking', id: 'a', text: 'Considering', streaming: true };
+  stream.onAnswer({ parts: [a] });
+  await until(() => parts.textContent.includes('Considering'));
+  const thought = parts.querySelector('details');
+  thought.open = false;
+  top = 120;
+  log.dispatchEvent(new w.Event('scroll'));
+  height = 900;
+  const sequence = [
+    { ...a, text: 'Considering options', streaming: false },
+    { kind: 'text', id: 'b', text: 'Before' },
+    {
+      kind: 'tool',
+      id: 'c',
+      name: 'eval',
+      input: { code: 'return 42' },
+      status: 'success',
+      result: 42,
+    },
+    { kind: 'thinking', id: 'd', text: 'Checking' },
+    { kind: 'text', id: 'e', text: 'After', streaming: true },
+  ];
+  stream.onAnswer({ parts: sequence });
+  await until(() => parts.children.length === 5);
+  assert.equal(top, 120);
+  assert.equal(thought.open, false);
+  assert.deepEqual(
+    [...parts.children].map((n) => n.className),
+    ['thinking', 'reply', 'evalcard', 'thinking', 'reply'],
+  );
+  assert.equal(parts.querySelector('.eval-out').textContent, '42');
+  doc.querySelector('.jump').click();
+  assert.equal(top, 700);
+  height = 950;
+  stream.onAnswer({
+    parts: sequence.concat({ kind: 'text', id: 'last', text: '**End**' }),
+  });
+  stream.resolve({ text: 'Before\n\nAfter\n\nEnd' });
+  await until(() => parts.textContent.includes('End'));
+  assert.equal(top, 750);
+  assert.equal(parts.children.length, 6);
+  assert.equal(parts.querySelectorAll('.evalcard').length, 1);
+  assert.equal(parts.lastElementChild.querySelector('b').textContent, 'End');
+  console.log(
+    'Chronological reasoning, text, tools, scroll pause and resume passed',
+  );
   console.log(
     'Dock, manual eval, redraw, inspector, model RPC restrictions, withholding and Auto passed',
   );

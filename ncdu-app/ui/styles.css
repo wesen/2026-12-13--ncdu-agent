@@ -121,8 +121,32 @@ hr.div { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
 .missing-view b { color: var(--bad); }
 
 /* chat */
-.chat { display: flex; flex-direction: column; height: 100%; }
-.chat-log { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+.chat { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 6px 10px 8px; gap: 6px; background: var(--panel); }
+.chat.expanded { position: fixed; inset: 0; z-index: 10; padding: 12px max(12px, (100vw - 92ch) / 2); }
+.chat-head { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
+.chat-head label { display: flex; align-items: center; gap: 4px; }
+.chat-head .auto-label { color: var(--muted); }
+.auto-label:has(:checked) { color: var(--warn); }
+.chat-head .jump { color: var(--accent); }
+.chat-head .btn:last-child { margin-left: auto; }
+.chat-log { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; font-size: 14px; line-height: 1.55; }
+.transcript, .parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.transcript { padding: 6px 6px 8px 0; overflow-wrap: anywhere; }
+.parts > * { min-width: 0; }
+.reply { color: var(--fg); overflow-x: auto; }
+.thinking { color: #b4becd; font-size: 13px; }
+.thought, .msg.you span { white-space: pre-wrap; }
+.chat summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.chat summary:hover { color: var(--fg); }
+.turn-status { font-size: 12px; color: var(--accent); }
+.chat .composer { min-width: 0; resize: none; }
+.chat .chat-input { flex: none; margin: 0; }
+.chat .tool-code, .chat .eval-out { padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.tool-code { color: #bdd8ff; background: var(--bg); }
+.eval-out:empty, .tool-code:empty { display: none; }
+.evalcard .toolbar { margin: 6px; }
+summary.eval-hd { display: list-item; }
+summary.eval-hd .muted { float: right; }
 .msg { border-left: 2px solid var(--line); padding-left: 8px; }
 .msg.you { border-color: var(--accent); }
 .msg.agent { border-color: var(--good); }

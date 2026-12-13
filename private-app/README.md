@@ -35,6 +35,12 @@ go run ./cmd/disk-scan /home/manuel/code/others --source laptop \
   --token-file ../private-app/state/publisher-laptop.token
 ```
 
+The scanner and receiver use protocol version 2. Finish active uploads using
+the versions that started them before running `./run.sh deploy` on that
+profile. A version 1 archive needs its original program and receiver.
+Completed generations remain queryable because the SQLite schema is unchanged.
+Use a new scan to produce a version 2 archive.
+
 Each archive needs a fresh filename outside the scanned directory. Omit
 both publishing options to collect offline. After a network interruption,
 use the same destination and token options with `--replay PATH` in place

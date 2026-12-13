@@ -11,3 +11,7 @@ Encoded version 2 file, directory and error rows. Scanner race tests passed.
 ## 2026-12-13
 
 Validated direct SQL imports and rollback in 69 JS tests and a real Slop smoke run.
+
+## 2026-12-13
+
+Compared on-disk imports and full rebuild costs. Kept shared indexes online and verified mounted rollback.

@@ -66,6 +66,18 @@ def verify(tree):
     denied = replay('other')
     assert denied.returncode and 'HTTP 403' in denied.stderr, denied.stderr
     assert not call('scan.status')['current']
+    # Prove a rejected batch rolls back its valid prefix in a real Slop turn.
+    # A subsequent replay uses the same upload ID, sequence and file paths.
+    original = archive.read_bytes()
+    records = [json.loads(line) for line in original.splitlines()]
+    assert records[0]['body']['v'] == 2
+    batch = next(r['body'] for r in records if r['route']=='files')
+    batch['rows'][-1][0] = '/demo/..'
+    archive.write_text(''.join(json.dumps(r)+'\n' for r in records))
+    rejected = replay('pc')
+    assert rejected.returncode and 'HTTP 4' in rejected.stderr, rejected.stderr
+    assert not call('scan.status')['current']
+    archive.write_bytes(original)
     begin = time.monotonic()
     for _ in range(2):
         reply = replay('pc')
@@ -84,8 +96,8 @@ def verify(tree):
     assert {d['name'] for d in dirs['rows']} == {'one','denied'}
     assert {f['name'] for f in files['rows']} == {'z','<img src=x onerror=alert(1)>'}
     size, allocation = expected(tree)
-    replay = dict(status=result, results=[dirs,files], expected=dict(bytes=size,alloc=allocation))
-    run(['node', 'check-ui.cjs',next(state.glob('bundle.*'))], input=json.dumps(replay), text=True, check=True, timeout=10)
+    ui_data = dict(status=result, results=[dirs,files], expected=dict(bytes=size,alloc=allocation))
+    run(['node', 'check-ui.cjs',next(state.glob('bundle.*'))], input=json.dumps(ui_data), text=True, check=True, timeout=10)
     bad = {'op':'whereJs','of':{'op':'files'},'src':'()=>true'}
     assert 'only declarative' in call('q.runMany', {'binds':[{'ir':bad}]})['results'][0]['message']
     call('q.save', {'id':'unsafe','ir':bad}, denied='only declarative')

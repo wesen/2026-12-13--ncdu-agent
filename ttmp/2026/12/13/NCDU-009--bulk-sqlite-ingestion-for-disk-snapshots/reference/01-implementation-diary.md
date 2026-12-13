@@ -126,3 +126,55 @@ Read ncdu-app/lib/ingest.js and test/disk.test.js. Follow check(result.changes =
 ### Technical details
 
 Opening and completion still use JSON.parse on small control messages. Each data POST passes the raw text to the envelope and bulk SQL statements. SHA-256 still covers route and exact body.
+
+## Step 3: Measure the same file records and verify mounted rollback
+
+At 887e76e I ran both handlers against disposable file-backed WAL databases in the Slop Go module. The data stayed local. The profile connected to the original home archive continued importing in parallel.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Measure the same file records and verify mounted rollback.
+
+**Inferred user intent:** Remove repeated interpretation and serialization from bulk imports, measure the result, and share a reproducible account.
+
+### What I did
+
+Added scripts/01-compare.go. The harness gets the earlier JS from git show 99dc462, prepares both encodings before timing, runs a transaction per batch and hashes the nine projected columns after each variant. Extended private-app/smoke.py to corrupt the last parent of a real batch and retry.
+
+### Why
+
+Dropping all secondary indexes is only useful if the saved writes exceed their rebuild cost and readers still get the service they need.
+
+### What worked
+
+The 206,052 rows produced identical projections. First run in seconds was 15.019 original, 6.857 new, 4.215 + 0.782 deferred. Reverse order gave 3.171 + 1.007 deferred, 7.717 new, 22.408 original. Real Slop accepted the original archive after the deliberate invalid parent was rejected.
+
+### What didn't work
+
+`python3 private-app/smoke.py` first returned `invalid archive record` from Go. The fixture generator had emitted a literal backslash and n between records. Switched to newline delimiters and reran the complete test successfully.
+
+### What I learned
+
+Deferral won on an empty store. Each index includes all generations. Removing it would affect queries on the already published data and rebuilding would scan history.
+
+### What was tricky to build
+
+Both runs shared the machine with active ingestion. The smoke test also overlapped the second sequence. Retain both absolute times as observations, without extrapolating a speedup for a home scan.
+
+### What warrants a second pair of eyes
+
+The benchmark omits HTTP transport and Slop dispatch. The SQL facade uses fresh Go transactions with the real SQLite driver. It does not model a long-lived store.
+
+### What should be done in the future
+
+Evaluate per-generation index management only if on-disk measurements justify changing the storage lifecycle.
+
+### Code review instructions
+
+Run `go run -tags sqlite_fts5 /absolute/ticket/scripts/01-compare.go /absolute/checkout /private/v1.ndjson` from Slop. Append reverse for the second order. Run the smoke test separately.
+
+### Technical details
+
+43 batches encode 45,083,107 old and 38,747,155 new body bytes. Primary key enforcement stays in all three variants. The timed insert phase excludes archive conversion and output digest computation.

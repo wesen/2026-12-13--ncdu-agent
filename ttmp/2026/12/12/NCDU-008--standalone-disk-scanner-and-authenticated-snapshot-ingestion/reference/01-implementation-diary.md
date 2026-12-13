@@ -235,3 +235,53 @@ Run `python3 private-app/smoke.py` as an ordinary Linux account. For the two exi
 ### Technical details
 
 Both instances returned provider upload after migration. The temporary postcheck instance was stopped and purged. Go build, vet and race tests passed. Two repeated --exclude flags yielded a root-only archive. The full JavaScript suite passed 68/68.
+
+## Step 5: Profile the home ingestion path
+
+### Prompt Context
+
+**User prompt:** “can you profile to see if it's the serialization? or what part of the jaavascript?”
+
+**Assistant interpretation:** Measure where ingestion time goes while the actual import continues.
+
+**Inferred user intent:** Identify optimization targets without guessing from upload speed.
+
+### What I did
+
+Sampled pidstat for 15 seconds. Timed the file route in Slop's Goja with a read-only archive sample. Used in-memory SQLite with migration 001, the actor's actual bulk INSERT, and stubbed lookup, receipt and counter operations. Used Go SHA-256 in place of the module bridge.
+
+### Why
+
+The server consumed 102.67% CPU versus 5.13% for the uploader. Slop recorded 136,045 KiB/s writes and 38,215 KiB/s cancelled writes. Process accounting cannot isolate SQLite latency.
+
+### What worked
+
+43 batches (206,052 files) took 10.745 seconds inside the harness. Per batch, parsing took 46.67 ms, map 98.75 ms, stringify 31.59 ms, insertion 69.03 ms and hashing 3.73 ms. Sender decoding separately took 0.827 s total.
+
+### What didn't work
+
+The detailed run adds an interpreter crossing per timing mark. The adjacent marker pair alone measured 4.41 ms per batch. Do not add detailed times to the original run.
+
+### What I learned
+
+Path checks were the largest part of map at 55.86 ms with instrumentation, followed by number checks at 22.67 ms. Direct string checks in the benchmark copy reduced map time to 71.95 ms. Other stages also ran faster, so the difference is directional.
+
+### What was tricky to build
+
+The benchmark must execute the actual handler without touching production state. It intercepts SQL calls and times the bound insert including transfer into Go.
+
+### What warrants a second pair of eyes
+
+The sample covers early file batches. Live WAL, larger indexes, transaction overhead and directory batches are outside this measurement.
+
+### What should be done in the future
+
+Test passing the original validated body to SQLite, retaining source checks and path validation. Compare against the same inputs on an isolated on-disk database.
+
+### Code review instructions
+
+From the Slop module run go run -tags sqlite_fts5 PATH/measure-ingest.go APP_DIR ARCHIVE with the absolute ncdu-app path and private archive. Append detail for substage timers or paths for the string predicate experiment.
+
+### Technical details
+
+The script lives under scripts/measure-ingest.go. The 45 MB sample matches the sender's observed read volume over 15 seconds. Production code and the running upload were unchanged.

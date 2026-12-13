@@ -32,7 +32,7 @@ function panel(source, incomplete = false, compact = false) {
   const hasGraphs = !!body.querySelector('pre > code.language-mermaid');
   if (hasGraphs) status.textContent = 'Rendering figures…';
   const ready = illustrate(body, N.spec).then(() => {
-    if (hasGraphs) status.textContent = '';
+    if (status.textContent === 'Rendering figures…') status.textContent = '';
   });
 
   async function save(format) {
@@ -86,14 +86,25 @@ function panel(source, incomplete = false, compact = false) {
       status,
     ]),
     compact ? null : body,
+    compact
+      ? null
+      : h('div.report-head', [
+          h(
+            'button.btn.report-back',
+            {
+              onclick: () => buttons.querySelector('.report-md').focus(),
+            },
+            '↑ Report and downloads',
+          ),
+        ]),
   ]);
 }
 
 const instructions = [
   'For a requested written report, gather measured evidence with a few bounded read-only queries. A report is your final Markdown answer. Do not use ui.report, save functions, or live query cards. Use ui.preview only if a tile is also requested.',
   'Start with # Title on its own line. Write one complete document without an enclosing code fence. Include scope, generation and scan coverage, measured file paths with units in a table, findings and prioritized recommendations with verification steps. Distinguish allocated from logical bytes. Explain uncertainties and avoid promising recoverable space.',
-  'For charts use fenced mermaid xychart-beta with simple labels and measured numbers in the same order. Give units in the text and supply the numbers in a table. Add a plain Mermaid flowchart for decisions. No remote assets, HTML, styles, directives or links. Example syntax only, replace values with measurements:',
-  '```mermaid\nxychart-beta\n  x-axis [Cache, Build]\n  bar [5, 8]\n```',
+  'For charts use fenced mermaid xychart-beta with simple labels and measured numbers in the same order. Give units in the text and supply the numbers in a table. Use a zero baseline and cover all values on the y-axis for bars. Add a plain Mermaid flowchart for decisions. No remote assets, HTML, styles, directives or links. Example syntax only, replace values with measurements:',
+  '```mermaid\nxychart-beta\n  x-axis [Cache, Build]\n  y-axis "MiB" 0 --> 8\n  bar [5, 8]\n```',
   '```mermaid\nflowchart TD\n  A[Check ownership] --> B[Verify backups]\n```',
 ].join('\n');
 

@@ -80,6 +80,7 @@ window.claude = {use:async name=>{
 
 
 def main(page, bundle, output):
+    output.mkdir(parents=True, exist_ok=True)
     outside = []
 
     def route(req):
@@ -103,6 +104,8 @@ def main(page, bundle, output):
         ".figure-warning"
     ).all_text_contents()
     assert page.evaluate("Object.keys(saved).length") == 0
+    page.locator(".report-back").click()
+    assert page.locator(".report-md:focus").count() == 1
     page.evaluate("window.decline = true")
     page.locator(".report-md").click()
     page.get_by_text("Download cancelled.").wait_for()
@@ -146,6 +149,29 @@ def main(page, bundle, output):
             assert snapshot.locator("table").count() == 2
             snapshot.close()
 
+    # A Mermaid chart can parse successfully but have no data, invalid
+    # coordinates, mismatched labels or a misleading bar baseline.
+    plots = [
+        "sequenceDiagram\nOwner->>Agent: Check metadata",
+        "xychart-beta\nx-axis [a,b]\nline [1,2]",
+        "xychart-beta\nx-axis [a,b]\nbar [85,42]",
+        "xychart-beta\nbar [bad, 3]",
+        "xychart-beta\nx-axis [a,b]",
+        "xychart-beta\nx-axis [a,b]\nbar [5]",
+        "xychart-beta\ny-axis 40 --> 90\nbar [85,42]",
+    ]
+    page.evaluate(
+        "s=>document.querySelector('#host').replaceChildren(NCDU.reports.panel(s))",
+        "\n\n".join("```mermaid\n" + plot + "\n```" for plot in plots),
+    )
+    page.wait_for_function("()=>!document.querySelector('[role=status]').textContent")
+    assert page.locator(".report-paper img").count() == 3
+    assert page.locator(".figure-warning").count() == 4
+    assert page.locator(".language-mermaid").all_text_contents() == [
+        plot + "\n" for plot in plots[3:]
+    ]
+    print("Sequence, line, bar and invalid chart fallback passed")
+
     bad = """# Bad </title><script>alert(1)</script>
 <img src=https://forbidden.invalid/a>
 ![image](https://forbidden.invalid/b)
@@ -175,6 +201,10 @@ click A "https://forbidden.invalid/"
     bad_html = base64.b64decode(page.evaluate("Object.values(saved).at(-1)")).decode()
     assert "<script" not in bad_html and "<img" not in bad_html
     assert "shown as source" in bad_html
+    page.evaluate("window.claude.use=async()=>null")
+    page.locator(".report-md").click()
+    page.get_by_text("Downloads unavailable.", exact=False).wait_for()
+    assert page.locator(".report-md:enabled").count() == 1
     assert not outside, outside
     print(
         "Two figures, multipage PDF, standalone HTML, source, decline, fallback and no external requests passed"

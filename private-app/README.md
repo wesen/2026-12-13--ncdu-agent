@@ -11,8 +11,8 @@ pnpm install --frozen-lockfile
 python3 smoke.py
 ```
 
-This installs the test dependencies, stages the workbench and tests a temporary
-directory, including hardlinks, a FIFO, a mount-independent outside symlink,
+This installs the test and report build dependencies, stages the workbench
+and tests a temporary directory, including hardlinks, a FIFO, an outside symlink,
 a sparse file and a permission error. It consumes its own one-time login,
 withdraws the grant and purges its generated profile. Its component test
 uses jsdom. For an interactive owner session, use a clean absolute path to
@@ -105,6 +105,73 @@ limit. Dates are file modification times in UTC and may include clock errors.
 An empty directory returns null activity fields. Use `scanned` to check whether
 a directory is partial. A grouped query uses `key` and `files`, whereas a
 directory row uses `name` and `nfiles`.
+
+## Write and download a report
+
+On an existing installation, run `pnpm install --frozen-lockfile` in
+`private-app` before `./run.sh deploy` to install the local report build
+dependencies. Refresh the workbench and choose **+ Thread** for the latest
+agent instructions. With chat enabled, click **Write report**. This puts an
+editable request in the composer and preserves your draft as additional
+context. Customize the scope, then send. For example, you can add this
+instruction to the request.
+
+> Focus on dependency directories under /demo. Compare the largest five by
+> allocated MiB. For each, include a representative file path, the evidence
+> for the recommendation, and what I need to verify before cleaning up.
+
+The usual review controls apply to queries and sharing their results with
+Lunaroute. The agent has access to indexed metadata only. Review its units,
+coverage, estimates and recommendations against the measured rows. The app
+does not independently verify claims or run cleanup actions.
+
+At the top of the answer select **Markdown**, **HTML** or **PDF**, then
+confirm **Save** in Slop. Use **↑ Report and downloads** below the answer
+to return to the controls. **Expand** gives tables and figures more room.
+**History** can reopen a closed conversation. It reconstructs the report
+locally without re-querying the disk or contacting the model. For ordinary
+prose, click **Export answer…**. Each report download uses the last answer
+segment after the tools. **Actions → Save Markdown** exports a conversation,
+including tool results. Check for private paths before sharing either file.
+
+- Markdown preserves the source, including Mermaid fences. Treat this as
+  untrusted text in other editors. Disable active content and remote assets.
+- HTML is a standalone offline page. PDF includes searchable text, embedded
+  Roboto fonts and page numbers. For filenames outside Roboto's coverage,
+  prefer HTML or Markdown. Both rendered formats embed the diagrams as PNGs.
+- An interrupted answer is labeled **Partial report** in the workbench.
+  That label describes the turn. The report itself should also say whether
+  the underlying scan was complete. Ask for missing details before sharing.
+
+The agent writes ordinary Markdown beginning with `# Title`. Use a
+`mermaid` fence for each plain flowchart, sequence diagram or
+`xychart-beta` line or bar chart. Supply matching measurements and units
+in a table. Here is an example using invented data.
+
+```mermaid
+xychart-beta
+  title "Allocated space"
+  x-axis [alpha, beta]
+  y-axis "MiB" 0 --> 100
+  bar [85, 42]
+```
+
+```mermaid
+flowchart TD
+  A[Identify the owner] --> B[Verify the backup]
+  B --> C[Check whether a rebuild is possible]
+```
+
+The renderer uses the workbench limits of eight figures per document and
+9,000 characters per figure. It shows source with a warning for unsupported
+figures, failed layouts, invalid series and plots beyond those limits.
+Links, active HTML and workbench commands stay inert in the rendered document.
+
+For a synthetic test without a profile or provider, run
+`python3 check-reports.py --chromium /path/to/chromium` with Python
+Playwright, qpdf and pdftotext installed. An optional `--output` directory
+keeps the three files. The browser test intercepts requests, simulates the
+download capability and opens the standalone document offline.
 
 ## External chat
 

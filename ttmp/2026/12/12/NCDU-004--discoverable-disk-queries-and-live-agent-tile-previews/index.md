@@ -1,7 +1,7 @@
 ---
 Title: Discoverable disk queries and live agent tile previews
 Ticket: NCDU-004
-Status: active
+Status: complete
 Topics:
     - slop
     - filesystem
@@ -9,10 +9,14 @@ Topics:
 DocType: index
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ncdu-app/test/disk.test.js
+      Note: Indexed query tests
+    - Path: repo://private-app/check-ui.cjs
+      Note: Staged browser behavior
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-12T20:14:22.734347585-05:00
+LastUpdated: 2026-12-12T20:34:17.902056158-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

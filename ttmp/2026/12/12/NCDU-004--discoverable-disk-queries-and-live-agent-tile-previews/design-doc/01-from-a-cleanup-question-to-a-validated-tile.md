@@ -9,7 +9,19 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ncdu-app/lib/components.js
+      Note: Fluent declarative operations
+    - Path: repo://ncdu-app/lib/disk.js
+      Note: Directory activity and scan completeness
+    - Path: repo://ncdu-app/lib/docs.js
+      Note: Contextual help
+    - Path: repo://ncdu-app/ui/agent.js
+      Note: Preview feedback and system prompt
+    - Path: repo://ncdu-app/ui/eval-worker.js
+      Note: Runtime UI helpers
+    - Path: repo://ncdu-app/ui/tile.js
+      Note: Recorded rows and live navigation
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-12T20:14:22.918184956-05:00
@@ -89,3 +101,10 @@ Start at `ncdu-app/lib/components.js`, then follow `ir.js`, `disk.js` and `workb
 - Global activity ordering needs a measured scan-time storage plan.
 - Automatic disk cleanup is outside the read-only product.
 - Large-scale model comparisons would require repeated controlled trials and an inference budget.
+
+## Implementation notes after the trials
+
+- The worker records one proposal per eval, independently of other returned data. Use multiple blocks in one proposal. The page validates the proposal again, reads the bindings once and renders the same displayed slice that supplies feedback. The existing per-turn query budget also bounds work between directory lookups.
+- An approved result carries the spec, visible table cells, generation and scan completeness. For oversized results the page drops the cell sample and extra output first, then the spec if necessary, preserving valid JSON within the existing 9,000-character allowance. Reopening a thread can render retained cells. Historical cells have no navigation or action handlers.
+- Live table defaults depend on the query source. Directory paths lead to Navigator. Newest-file paths lead to Inspector. The owner can choose to save a query-backed tile. The model never receives the tile creation capability.
+- [Conversation trials](../analysis/01-conversation-trials.md) records the paired prompts, negative results, changes and follow-up verification.

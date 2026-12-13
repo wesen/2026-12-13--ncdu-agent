@@ -73,6 +73,7 @@ const mods = {
     async call(action, args) {
       actions.push(action);
       if (action === 'scan.status') return scanStatus;
+      if (action === 'scan.list' || action === 'scan.errors') return [];
       if (action === 'q.list') return [];
       if (action === 'q.runMany') {
         return {results:args.binds.map(({id,ir}) => {
@@ -222,6 +223,12 @@ async function test() {
   doc.querySelector('.disk-report .report-md').click();
   await until(() => download);
   assert.equal(download.data, '# Recorded reply\n\nSummary');
+  assert(w.NCDU.dock.tileOf(w.NCDU.ui.state.layout,'reports'));
+  assert(!doc.querySelector('.report-library'));
+  doc.querySelector('.open-report').click();
+  assert.match(doc.querySelector('.report-library').textContent,/Recorded reply/);
+  assert.equal(doc.querySelector('.report-picker').options.length,1);
+  w.NCDU.ui.open('files');
   download = null;
   const add = doc.querySelector('.new-thread');
   const menu = doc.querySelector('.thread-actions');
@@ -487,6 +494,25 @@ async function test() {
   assert.equal(download.data, report);
   assert.equal(download.filename, 'ncdu-disk-review.md');
   assert.equal(actions.filter((action) => action.startsWith('q.')).length, before);
+  const library = () => doc.querySelector('.report-library');
+  assert(library().querySelector('table'));
+  assert.equal(library().querySelector('b').textContent, 'Partial report');
+  assert.equal(library().querySelector('.report-picker').options.length,2);
+  assert.match(library().textContent, /Recorded reply/);
+  library().querySelector('.report-picker-bar button').click();
+  assert.equal(copied,report);
+  stream = null;
+  send('stream');
+  await until(() => stream);
+  stream.onAnswer({id:'run-next',parts:[{kind:'text',id:'report-2',text:'# Second report'}]});
+  stream.resolve({text:'# Second report'});
+  await until(() => !add.disabled && library()?.querySelector('h1')?.textContent==='Second report');
+  const picker = library().querySelector('.report-picker');
+  assert.equal(picker.options.length,3);
+  picker.value=[...picker.options].find(o=>o.textContent.includes('Disk review')).value;
+  picker.dispatchEvent(new w.Event('change'));
+  assert.equal(library().querySelector('h1').textContent,'Disk review');
+  assert.equal(actions.filter((action) => action.startsWith('q.')).length, before);
   console.log('Report drafts, ordered stream, static replay, partial output and isolated download passed');
   auto.click();
   async function ask(code) {
@@ -495,6 +521,13 @@ async function test() {
     await until(() => turns.length > n && !add.disabled);
     return turns[n].text;
   }
+  const overview = await ask('return fx.overview()');
+  assert.match(overview, /status:[\s\S]*state:/);
+  assert.match(overview, /snapshots: \[\]/);
+  assert.match(overview, /errors: \[\]/);
+  const modified = await ask('return fx.modified(86400, 259200)');
+  assert.match(modified, /1970-01-02/);
+  assert.match(modified, /daysSinceModification: 2/);
   const help = await ask('return help("tiles")');
   assert.match(help, /return ui.preview/i);
   assert.match(help, /Directories/);

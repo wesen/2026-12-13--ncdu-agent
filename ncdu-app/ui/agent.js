@@ -269,6 +269,7 @@
         disk ? h('label', ['DeepSeek 4.1 Flash ', effort]) : h('b', 'Agent'),
         disk ? h('label.auto-label', {title: 'Run read-only queries and share their results, including paths, without asking'}, [auto, ' Auto · share results with Lunaroute']) : null,
         reports ? reports.draftButton(composer) : null,
+        reports ? h('button.btn.open-reports', {onclick: () => { focusChat(false); N.ui.open('reports'); }}, 'Reports') : null,
         jump, expand,
       ]),
       log,
@@ -405,9 +406,7 @@
           }
           // result.text can concatenate pre-tool narration and the final answer.
           // Choose only the last text segment after the last tool.
-          var last = answer?.parts.slice().reverse().find(function (p) {
-            return p.kind === 'tool' || (p.kind === 'text' && p.text?.trim());
-          });
+          var last = N.threads.finalPart(answer);
           var reply, source;
           if (last?.kind === 'text') {
             reply = nodes.get('text:' + last.id);
@@ -417,8 +416,15 @@
             reply = parts.appendChild(h('div.reply'));
             if (!reports || !reports.isReport(source)) reply.appendChild(renderAnswer(source));
           }
-          if (reports && reply) reports.finish(reply, source,
-            !!(error || result?.truncated || result?.status === 'stopped' || result?.status === 'running'));
+          if (reports && reply) {
+            const item = meta && reports.record(meta, turn);
+            reports.finish(reply, source, item?.partial || !!(error || result?.truncated || result?.status === 'running'));
+            if (item) {
+              const open = () => { focusChat(false); reports.show(item.key); };
+              controls.append(h('button.link.open-report', {onclick:open}, 'Open report'));
+              if (!replay) open();
+            }
+          }
           if (result?.truncated) parts.appendChild(h('p.muted', 'Round limit reached.'));
           if (error) parts.appendChild(h('div.blockerr', error.message || String(error)));
           follow();
@@ -640,5 +646,8 @@
   }
 
   if (N.views) N.views.agent = { title: 'Agent', about: 'one eval tool' };
-  N.agent = { render: render, evalCode: evalCode, renderAnswer: renderAnswer, cardNode: cardNode, SYSTEM: null };
+  function ensureHistory() {
+    if (!chat) render(document.createElement('div'));
+  }
+  N.agent = { render: render, ensureHistory, evalCode: evalCode, renderAnswer: renderAnswer, cardNode: cardNode, SYSTEM: null };
 })(window);

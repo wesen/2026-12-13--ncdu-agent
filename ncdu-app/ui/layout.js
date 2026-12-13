@@ -96,7 +96,8 @@
   function tileNode(t, ctx) {
     var active = t.active || t.views[0];
     var tabs = h('div.tabs');
-    var body = h('div.tilebody');
+    const reused = ctx.reuse?.get(active);
+    var body = reused || h('div.tilebody', {'data-view':active});
     var el = h('div.dock-tile', {'data-tile': t.id}, [tabs, body]);
 
     (t.views || []).forEach(function (v) {
@@ -117,7 +118,7 @@
         h('p.muted', 'its document is not here (yet). It keeps its place in the layout.'),
       ]));
     } else {
-      ctx.renderView(active, body);
+      if (!reused) ctx.renderView(active, body);
     }
     return el;
   }

@@ -252,3 +252,7 @@ summary.eval-hd .muted { float: right; }
 .tool-block .hljs-comment { color: #9ca8bc; font-style: italic; }
 .copy-dialog { background: var(--panel); color: var(--fg); border: 1px solid var(--line); }
 .copy-dialog textarea { display:block; width:min(70vw,60em); height:45vh; margin-bottom:10px; }
+
+.report-picker-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.report-picker { flex:1 1 18em; min-width:0; max-width:100%; background:var(--panel2); color:var(--fg); border:1px solid var(--line); border-radius:5px; padding:6px; }
+.report-ref { font: 11px/1.5 var(--mono); margin:8px 0; overflow-wrap:anywhere; user-select:all; }

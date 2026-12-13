@@ -154,4 +154,83 @@ function finish(reply, source, partial) {
     );
 }
 
-N.reports = { panel, paper, instructions, draftButton, isReport, finish };
+// This is a projection of the viewer's timeline. Only the dock view name
+// is saved in the layout. A report never becomes a shared tile document.
+const entries = new Map();
+let selected, host, firstReport = true;
+
+function record(meta, turn) {
+  const a = turn.answer;
+  if (!a || a.status === 'running') return;
+  const last = N.threads.finalPart(a);
+  const source = last ? last.kind === 'text' && last.text : a.text;
+  if (!source || !isReport(source)) return;
+  const key = meta.id + ':' + (a.id || turn.round);
+  const item = {
+    key, thread: meta.id, source, round: turn.round,
+    when: a.startedAt || turn.question?.at || Date.parse(meta.updated) || 0,
+    ref: N.threads.reference(meta, turn),
+    partial: !!(a.error || a.truncated || a.status === 'stopped' || a.status === 'failed'),
+  };
+  entries.set(key, item);
+  return item;
+}
+
+function show(key) {
+  selected = key;
+  N.ui.open('reports');
+}
+
+function redraw(mount = false) {
+  if (!mount && !host?.isConnected) return;
+  const list = Array.from(entries.values()).sort((a,b) => b.when - a.when || b.round - a.round);
+  const active = entries.get(selected) || list[0];
+  if (!active) {
+    N.clear(host).append(h('p.muted','No reports found yet. Write a report in the Agent or reload threads.'));
+    return;
+  }
+  const picker = h('select.report-picker', {
+    'aria-label': 'Choose a report',
+    onchange: e => { selected = e.target.value; redraw(); },
+  }, list.map(r => h('option', {value:r.key,selected:r.key===active.key},
+    (r.partial ? 'Partial · ' : '') + titleOf(r.source) + ' · Round ' + r.round +
+    (r.when ? ' · ' + new Date(r.when).toLocaleString() : ''))));
+  const toolbar = h('div.report-picker-bar', [picker,
+    h('button.link', {onclick:()=>N.threads.copy(active.source)}, 'Copy Markdown'),
+    h('button.link', {onclick:()=>N.threads.copy(active.ref)}, 'Copy reference'),
+  ]);
+  const previous = host.querySelector('.report-picker-bar');
+  if (previous && host.current === active) {
+    previous.replaceWith(toolbar);
+    return;
+  }
+  host.current = active;
+  N.clear(host).append(toolbar,h('div.report-ref.muted',active.ref),panel(active.source,active.partial));
+  host.parentElement.scrollTop = 0;
+}
+
+function index(meta, turns) {
+  for (const [key, r] of entries) if (r.thread === meta.id) entries.delete(key);
+  turns.forEach((t,i)=>record(meta,{...t,round:i+1}));
+  if (firstReport && entries.size) {
+    firstReport = false;
+    N.ui.offerReports();
+  }
+  redraw();
+}
+
+function retain(ids) {
+  for (const [key,r] of entries) if (!ids.has(r.thread)) entries.delete(key);
+  redraw();
+}
+
+function render(el) {
+  host = h('section.view.report-library');
+  el.append(host);
+  // A saved layout can show Reports before the agent tab has ever mounted.
+  N.agent.ensureHistory();
+  redraw(true);
+}
+
+N.reports = { panel, paper, instructions, draftButton, isReport, finish,
+  render, index, retain, record, show };

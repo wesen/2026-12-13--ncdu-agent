@@ -27,6 +27,11 @@
     return ms && Number.isFinite(ms) ? new Date(ms).toISOString() : null;
   }
 
+  function finalPart(answer) {
+    return answer?.parts?.slice().reverse().find(p =>
+      p.kind === 'tool' || (p.kind === 'text' && p.text?.trim()));
+  }
+
   function cleanTurn(t, round) {
     const answer = t.answer && {...t.answer, parts: (t.answer.parts || []).map(p => {
       const {executor, ...part} = p;
@@ -293,9 +298,9 @@
         'Untitled'
       );
     }
-    function metadata() {
-      return active && {id:active.id, title:title(active), created:iso(active.created),
-        updated:iso(active.updated), effort:level(active)};
+    function metadata(row = active) {
+      return row && {id:row.id, title:title(row), created:iso(row.created),
+        updated:iso(row.updated), effort:level(row)};
     }
     function hideHistory() {
       history.hidden = true;
@@ -502,6 +507,7 @@
       active = row;
       running = !!row?.running;
       if (row && N.bridge.state.disk) host.effort.value = level(row);
+      if (row) N.reports?.index(metadata(row), turns);
       host.restore(turns, running);
       draw();
       if (!initial) await remember();
@@ -516,6 +522,7 @@
       const open = visible();
       // Ignore stale preferences for sessions removed in another window.
       const ids = new Set(rows.map((row) => row.id));
+      N.reports?.retain(ids);
       for (const key of closed) if (!ids.has(key)) closed.delete(key);
       for (const map of [generated, titles])
         for (const key of Object.keys(map)) if (!ids.has(key)) delete map[key];
@@ -531,6 +538,7 @@
           const turns = await api.transcript(row.id);
           if (rows !== snapshot || row === active) continue;
           descriptions.set(row.id, describe(turns));
+          N.reports?.index(metadata(row), turns);
         } catch (_) {
           if (rows !== snapshot || row === active) continue;
           descriptions.set(row.id, {
@@ -676,6 +684,7 @@
             }
             session = null;
             await selected.delete();
+            N.reports?.index(metadata(), []);
             delete titles[active.id];
             delete generated[active.id];
             descriptions.delete(active.id);
@@ -772,5 +781,5 @@
       },
     };
   }
-  N.threads = { create, copy, markdown, reference, cleanTurn };
+  N.threads = { create, copy, markdown, reference, cleanTurn, finalPart };
 })(window.NCDU);

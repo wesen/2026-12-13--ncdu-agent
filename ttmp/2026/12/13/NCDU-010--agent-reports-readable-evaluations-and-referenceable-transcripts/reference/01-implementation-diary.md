@@ -130,3 +130,55 @@ Inspect ncdu-app/ui/agent.js startTurn and present, ncdu-app/ui/threads.js clean
 ### Technical details
 
 Ran the existing synthetic page fixture with provider upload and two root rows. The real profile and its retained conversations were read only. No transcript contents have been stored in Git.
+
+## Step 3: Display report revisions in the dock
+
+I used the viewer’s recorded turns as the source of the report picker. Opening a report should never require the model or a fresh scan.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Display report revisions in the dock.
+
+**Inferred user intent:** Make report conversations easier to review, cite, copy and revisit without changing tool execution authority.
+
+### What I did
+
+I added Reports to the dock and connected live completion and history loading to a single index. I added the controls and documented their behavior in the private workbench README.
+
+### Why
+
+The two reports in the example are different rounds of one session. Users need access to both, including truncated answers.
+
+### What worked
+
+The bundled page selected the newest report, reopened its predecessor and kept a separate saved report available. Closing a conversation keeps it in the list.
+
+### What didn't work
+
+The first integration assertion saw 7 queries instead of 6. Rebuilding the whole dock had rerun an unrelated view. A second assertion expected one report and found two because an earlier saved report was still available.
+
+### What I learned
+
+Reusing mounted bodies for unaffected panes keeps the query count stable. A session may contain many distinct report revisions.
+
+### What was tricky to build
+
+The last meaningful part may be a tool. Taking the last text anywhere would turn an interim comment into a final report. I shared final-part selection between chat and Reports.
+
+### What warrants a second pair of eyes
+
+Review the difference between offering an inactive Reports tab on discovery and focusing it on live completion. Check that thread deletion removes matching reports.
+
+### What should be done in the future
+
+Measure history loading on very large session collections before adding any secondary storage.
+
+### Code review instructions
+
+Inspect `private-app/reports/reports.mjs` and `ncdu-app/ui/main.js`. Review `private-app/check-ui.cjs` for the no-extra-query assertion.
+
+### Technical details
+
+The report key combines the session and answer ID with a round fallback. The layout contains a view name. Only the local in-memory index contains the report text.

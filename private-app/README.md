@@ -167,6 +167,12 @@ Lunaroute. The agent has access to indexed metadata only. Review its units,
 coverage, estimates and recommendations against the measured rows. The app
 does not independently verify claims or run cleanup actions.
 
+The **Reports** tile opens automatically when a final answer starts with a
+level-one Markdown heading or contains a Mermaid fence. Use the picker to
+switch revisions, including partial results and reports from closed chats.
+The tile reads your saved conversations. Only its position is saved with
+the layout. Use **Copy Markdown** for source or **Copy reference** to cite it.
+
 At the top of the answer select **Markdown**, **HTML** or **PDF**, then
 confirm **Save** in Slop. Use **↑ Report and downloads** below the answer
 to return to the controls. **Expand** gives tables and figures more room.
@@ -278,7 +284,8 @@ fresh conversation. **Actions → Delete thread** separately asks you to
 confirm permanent removal.
 
 Open **History** to browse recent conversations first. Search by title,
-original thread number or summary. **Closed only** limits the list to hidden
+original thread number, ID or summary. Paste a copied reference into the
+search field to locate its conversation. **Closed only** limits the list to hidden
 tabs. Select a result to reopen it and restore the recorded timeline. Drafts
 survive tab changes and closing a tab within the same page. Reloading the
 page clears drafts.
@@ -293,6 +300,14 @@ provider. Paths in the prose may be included. Tool records and thinking are
 excluded. The request has no tools and adds no chat turn. **Rename** takes
 priority over generated titles. After another turn, History uses the updated
 local description until you generate a new one.
+
+Completed thinking folds automatically. Expand to review it. The tool card
+formats JavaScript for reading and highlights YAML. Copy code to get the
+original input or copy the result separately. **Copy round** includes the
+question, thinking, tools and answer. **Actions → Copy transcript** copies
+the conversation as Markdown. If clipboard access fails, copy manually
+from the dialog. References and transcript exports include identifiers
+and dates when recorded. Review copied text for private paths.
 
 **Save Markdown** and **Save JSON** can include private paths. Slop asks
 before saving. Changing effort creates a new conversation because the server

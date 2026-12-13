@@ -6,8 +6,16 @@
   var state = { path: '/home/manuel', selection: null, layout: null, parked: [] };
   var currentEl = null, currentView = null;
 
-  var KNOWN_BASE = ['nav', 'files', 'inspector', 'checks', 'queries', 'docs', 'agent'];
-  function known() { return KNOWN_BASE.concat(Object.keys(N.bridge.state.tiles).map(function (id) { return 'tile:' + id; })); }
+  function known() { return N.bridge.knownViews(); }
+  if (N.reports) N.views.reports = {title:'Reports',render:N.reports.render};
+  // Discover old reports without replacing the user's active view.
+  function offerReports() {
+    if (N.dock.tileOf(state.layout, 'reports')) return;
+    const layout = N.dock.addView(state.layout,'reports',known(),NEAR.reports);
+    const tile = N.dock.tileOf(layout,'reports');
+    if (tile) tile.active = N.dock.tilesOf(state.layout).find(t=>t.id===tile.id)?.active || tile.active;
+    change(layout, {report:true});
+  }
 
   function titleOf(view) {
     if (view.indexOf('tile:') === 0) {
@@ -24,7 +32,7 @@
       N.dock.split('col', [N.dock.tile(['files', 'inspector', 'checks']), N.dock.tile(['agent'])], [0.62, 0.38]),
     ], [0.34, 0.66]);
   }
-  var NEAR = { nav: ['files'], files: ['nav', 'inspector'], inspector: ['files'], checks: ['files'], agent: ['files'], queries: ['nav'], docs: ['nav'] };
+  var NEAR = { reports: ['files', 'nav'], nav: ['files'], files: ['nav', 'inspector'], inspector: ['files'], checks: ['files'], agent: ['files'], queries: ['nav'], docs: ['nav'] };
 
   // where a view renders: static views from views.js, tile:<id> from tile.js
   function renderView(view, el) {
@@ -57,12 +65,19 @@
     var n = N.dock.normalize(newRoot, known(), { park: true });
     state.layout = n.root;
     state.parked = state.parked.concat(n.parked).filter(function (v, i, a) { return a.indexOf(v) === i; });
-    draw();
+    draw(opts?.report);
     if (!opts || !opts.transient) N.bridge.saveLayout(state.layout, state.parked);
   }
 
-  function draw() {
-    N.layout.render(document.getElementById('dock'), {
+  function draw(report) {
+    const dock = document.getElementById('dock');
+    // Opening a static report must not rerun queries in the other panes.
+    const reuse = new Map();
+    if (report) for (const body of dock.querySelectorAll('.tilebody[data-view]')) {
+      if (body.dataset.view !== 'reports') reuse.set(body.dataset.view,body);
+    }
+    N.layout.render(dock, {
+      reuse,
       root: state.layout, known: known(), titleOf: titleOf,
       renderView: renderView,
       change: change,
@@ -74,8 +89,7 @@
     if (view === 'inspector' && arg) state.selection = arg;
     if (view === 'files' && arg) state.selection = arg;
     var root = state.layout;
-    if (N.dock.tileOf(root, view)) change(N.dock.activate(root, N.dock.tileOf(root, view).id, view));
-    else change(N.dock.addView(root, view, known(), NEAR[view] || []));
+    change(N.dock.addView(root, view, known(), NEAR[view] || []), {report:view === 'reports'});
 
   }
 
@@ -188,7 +202,10 @@
       var list = document.getElementById('tiles-list');
       N.clear(list);
       var tiles = Object.keys(N.bridge.state.tiles).map(function (k) { return N.bridge.state.tiles[k]; });
-      if (!tiles.length) list.appendChild(h('p.muted', 'no tiles yet: ask the agent to make one'));
+      if (N.reports && N.bridge.state.disk) list.appendChild(h('button.btn', {
+        onclick: () => { N.clear(list); open('reports'); }
+      }, 'Reports'));
+      else if (!tiles.length) list.appendChild(h('p.muted', 'no tiles yet: ask the agent to make one'));
       tiles.forEach(function (t) {
         list.appendChild(h('div.menu-row', [
           h('a', { href: '#', onclick: function (e) { e.preventDefault(); open('tile:' + t.id); } }, t.title),
@@ -202,7 +219,7 @@
     });
   }
 
-  N.ui = { open: open, ask: ask, handlers: handlers, state: state, draw: draw, reloadTiles: function () { return N.bridge.loadTiles().then(draw); }, host: host };
+  N.ui = { offerReports: offerReports, open: open, ask: ask, handlers: handlers, state: state, draw: draw, reloadTiles: function () { return N.bridge.loadTiles().then(draw); }, host: host };
 
   document.addEventListener('DOMContentLoaded', function () {
     boot().catch(function (e) {

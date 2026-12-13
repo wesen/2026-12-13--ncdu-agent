@@ -91,6 +91,7 @@
 
   function knownViews() {
     var base = ['nav', 'files', 'inspector', 'checks', 'queries', 'docs', 'agent'];
+    if (N.reports && state.disk) base.push('reports');
     return base.concat(Object.keys(state.tiles).map(function (id) { return 'tile:' + id; }));
   }
 

@@ -79,3 +79,55 @@ Read the design's two diagrams and the three request examples. Compare the wire 
 ### Technical details
 
 Delivery receipt confirms reMarkable cloud acceptance. The PDF describes the design before implementation. Later changes belong in the diary.
+
+## Step 2: Extract the scanner and implement archive replay
+
+I moved traversal into a separate Linux Go module. The user subsequently authorized stopping the old scan and instances. I sent scan.cancel, revoked both grants and stopped home and default with run.sh. Both stop commands returned successfully.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Extract the scanner and implement archive replay.
+
+**Inferred user intent:** Collect metadata independently while retaining the workbench, query API and owner control.
+
+### What I did
+
+Moved the confined reader and tests into `pkg/walk`. Implemented aggregation, archive creation and HTTP replay in `pkg/inventory` and exposed them with Glazed.
+
+### Why
+
+Avoid running privileged filesystem operations in a Slop server. Preserve a measurement across transport interruptions.
+
+### What worked
+
+Build, vet, tests and race tests passed. CLI exclusion probe produced two directory rows and zero files, with scanned=2 on the root.
+
+### What didn't work
+
+The sandbox denied Go cache writes. Repeating the same build with access to the local Go cache worked.
+
+### What I learned
+
+A hard link may appear on either worker first. Ownership must depend on path order.
+
+### What was tricky to build
+
+Keep only directory state and multiply linked identities for rollup. Batch by encoded size including the envelope.
+
+### What warrants a second pair of eyes
+
+Inspect token file permissions, URL validation and confinement in `pkg/walk`.
+
+### What should be done in the future
+
+Measure actual actor throughput with an uploaded fixture.
+
+### Code review instructions
+
+Run `cd disk-scan && go test -race ./...`. Inspect the interrupted HTTP test, then follow Create and Replay.
+
+### Technical details
+
+Parent f862ae2. Each request receives a global sequence within its upload. Replay sends identical JSON for server-side digest verification.

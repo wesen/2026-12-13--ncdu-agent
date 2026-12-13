@@ -76,3 +76,63 @@ Start with the design document and follow `startTurn` and `downloads.save` in th
 ### Technical details
 
 The development baseline is ncdu `03727ac` and Slop `c55d8711`. No user disk data or existing transcript was used in the dependency probes.
+
+## Step 2: Render and export one static document locally
+
+I built and tested the document renderer independently of a model request. The private deployment now packages a Markdown application script, a diagram worker and a PDF entry point. The report panel makes the original Markdown available even if a figure fails.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Offer genuine self-contained files with graphs, diagrams and long-form text.
+
+**Inferred user intent:** Read, archive and share a report while retaining source for editing.
+
+### What I did
+
+- Installed exact versions of markdown-it, beautiful-mermaid, html-to-pdfmake, pdfmake and esbuild using the local pnpm store after the probes. Integrated the build into `private-app/worker.py`.
+- Rendered Markdown with active links, image parsing and HTML disabled. The worker renders supported Mermaid fences, strips font imports and returns diagram data to a browser image decoder. The page rasterizes to bounded PNGs. Figure failures leave source and a visible warning.
+- Derived standalone HTML with a content security policy and PDF with embedded fonts, headings, tables, images and page numbers from that same article. The buttons call Slop downloads only after a person clicks them.
+- Added `private-app/check-reports.py` using intercepted requests, a simulated save capability, synthetic metadata, hostile markup, cancellation and a long table.
+
+### Why
+
+One inert article lets the preview, PDF and standalone HTML share the rows and images. The PDF and graph libraries load on demand. A dedicated browser worker isolates synchronous diagram layout from the conversation UI.
+
+### What worked
+
+- `pnpm install --offline --frozen-lockfile --ignore-scripts` in private-app succeeded. The earlier staged workbench check passed against the modified bundler.
+- `/home/manuel/.pyenv/versions/3.11.4/bin/python private-app/check-reports.py --chromium /home/manuel/.cache/ms-playwright/chromium_headless_shell-1181/chrome-linux/headless_shell --output /tmp/ncdu007-exports` produced a 6,247-byte Markdown source, 123,210-byte HTML and 93,941-byte four-page PDF. Figures and table cells appeared in the offline HTML. The original source matched exactly. Declined downloads left the buttons usable. No external request occurred. `qpdf --check` and `pdftotext` verified PDF structure, searchable text, repeated headings and the final paragraph.
+- Inspected the first two pages using `pdftoppm` and the PDF text bounds with PyMuPDF. Fitting the path column to the available space reduced pagination from five pages to four. `pdfinfo` reported no JavaScript.
+
+### What didn't work
+
+- The first browser pass showed `Figure 2 shown as source. Cc is not a constructor`. ELK detected its standalone worker context and took over message handling. I inspected its module export and selected the in-process implementation with esbuild definitions scoped to the diagram entry. The browser then rendered both charts.
+- The offline HTML check initially raised `Please use browser.new_context()` because a single-page context cannot create another page. Creating the context explicitly fixed the test.
+- An early numeric column width optimization broke `assert text.count("\f") > 1 and text.count("Bytes") > 1`. Inspection showed “Byte” and “s” on separate lines. Applying character wrapping only to cells and code kept the heading whole.
+- `ruff check` reported `E401 Multiple imports on one line` in worker.py. Split the imports and formatted the touched code.
+
+### What I learned
+
+The layout library has different entry behavior in Node and a real worker. A Node-only test would have missed missing flowcharts. Text extraction exposed a PDF readability regression.
+
+### What was tricky to build
+
+A diagram returned as an SVG string can carry style rules and external font references. The page must never treat the string as application markup. A bounded raster also avoids requiring fonts, Mermaid or JavaScript in the saved HTML.
+
+### What warrants a second pair of eyes
+
+The browser harness uses controlled request interception. Check the deployed sandbox's asset loading and actual download handoff as well. The PDF font covers Roboto's repertoire.
+
+### What should be done in the future
+
+Run the same checks when changing the pinned renderer, worker bundle or PDF font.
+
+### Code review instructions
+
+Follow `paper` and `illustrate` in `reports/document.mjs`, then `save` in `reports/reports.mjs`. Inspect the lazy PDF script and the isolated diagram entry separately.
+
+### Technical details
+
+Slop allows 200-character filenames. The slug reserves the prefix and the longest extension. Figures are limited by the existing block and result caps. The exported HTML carries only locally produced images and inline styles.

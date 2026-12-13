@@ -2,7 +2,12 @@
   "name": "ncdu-private",
   "private": true,
   "devDependencies": {
+    "beautiful-mermaid": "1.1.3",
+    "esbuild": "0.28.2",
+    "html-to-pdfmake": "2.6.2",
     "jsdom": "^31.0.1",
+    "markdown-it": "15.0.3",
+    "pdfmake": "0.3.16",
     "prettier": "^3.9.6"
   }
 }

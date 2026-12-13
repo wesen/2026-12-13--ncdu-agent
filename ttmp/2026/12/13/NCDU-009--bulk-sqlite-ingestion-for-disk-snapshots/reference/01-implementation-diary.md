@@ -230,3 +230,55 @@ Read design-doc/01-profiling-and-redesigning-a-sqlite-snapshot-importer.md. Repr
 ### Technical details
 
 The vault note is 50,769 bytes, including frontmatter. I checked the fenced JSON examples, balanced code fences, parsed YAML and verified identical Markdown bodies. docmgr doctor passed.
+
+## Step 5: Verify publication and upgrade the home receiver
+
+I waited until the existing home job had published and the separate verifier had exited successfully. I then installed the version 2 actor and repeated the checks. The original timing and the result of the upgrade are recorded in the report.
+
+### Prompt Context
+
+**User prompt:** See Step 1.
+
+**Assistant interpretation:** Verify publication and upgrade the home receiver.
+
+**Inferred user intent:** Remove repeated interpretation and serialization from bulk imports, measure the result, and share a reproducible account.
+
+### What I did
+
+Checked tmux sessions ncdu-home-scan and ncdu-home-verify. Ran `private-app/run.sh deploy --profile home` after the verification pane exited with status 0.
+
+### Why
+
+Keep each archive paired with its own receiver through completion, then test that the read schema survives deployment.
+
+### What worked
+
+Home generation 2 published after 41m40.593s. The verifier confirmed expected counts and a pinned query. After deployment, scan.status, scan.list and q.run confirmed the same generation and totals.
+
+### What didn't work
+
+No deployment failures. Three access errors and exclusions make the inventory partial. This is independent of upload completion.
+
+### What I learned
+
+The verified version 1 elapsed time includes collection. It is not a version 2 performance result.
+
+### What was tricky to build
+
+The old actor remained active until it had committed all 5,431 batches. Updating the published application changed no generation keys.
+
+### What warrants a second pair of eyes
+
+Use a new filename and the matching version 2 scanner for future uploads. The old archive remains private and was not rewritten.
+
+### What should be done in the future
+
+A future full-scale version 2 timing needs an approved new collection.
+
+### Code review instructions
+
+The deployment report follows e4ac7da. Review the vault update a9d1cd4 and compare the ticket body. The default profile runs application snapshot 17 and the home profile runs snapshot 3.
+
+### Technical details
+
+Home generation 2 has 21,830,136 file names, 3,688,435 directories and scanned=2. The report body is identical in both repositories.

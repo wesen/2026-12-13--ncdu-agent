@@ -1,7 +1,7 @@
 ---
 Title: Bulk SQLite ingestion for disk snapshots
 Ticket: NCDU-009
-Status: active
+Status: complete
 Topics:
     - disk-usage
     - slop
@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-13T00:34:27.326765358-05:00
+LastUpdated: 2026-12-13T01:02:48.356340052-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

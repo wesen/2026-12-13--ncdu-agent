@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "digest": "d77416ba4b8a741820bbc39f36f5427141261adf9609c7bad67e615a4dbeea28",
+  "request": {
+    "ticket": "NCDU-009",
+    "status": "complete",
+    "intent": "",
+    "entry": "Verified both deployed profiles and home generation 2. Published final timing to go-go-parc a9d1cd4."
+  },
+  "receipt": {
+    "sequence": 1,
+    "operation_id": "close-e8c4529b32d26e0cec19ecb51a33aedb",
+    "state": "committed",
+    "created_at": "2026-12-13T06:02:48.356434679Z",
+    "changed_paths": [
+      "changelog.md",
+      "index.md"
+    ],
+    "before": {
+      "changelog.md": "df696264e2fa01d6e4144c2fd0b6aa2caa247fe1a8a51300c2dc251db3685bb9",
+      "index.md": "d724759d01ffcf795ea4f689d45f7f1fa1411ebf51b5bd4fcbeee5fadd22c377"
+    },
+    "after": {
+      "changelog.md": "911790440f438f4b0d1b624992e233f9b9367ac403dbb89b2d9e0f6d19951494",
+      "index.md": "ad8f80be715d22cee1c7778cf24eeb517c10c7f93cd793d07d84f5c3c9608bd9"
+    }
+  },
+  "changes": [
+    {
+      "path": "changelog.md",
+      "before": "df696264e2fa01d6e4144c2fd0b6aa2caa247fe1a8a51300c2dc251db3685bb9",
+      "after": "IyBDaGFuZ2Vsb2cKCiMjIDIwMjYtMTItMTMKCi0gSW5pdGlhbCB3b3Jrc3BhY2UgY3JlYXRlZAoKIyMgMjAyNi0xMi0xMwoKRW5jb2RlZCB2ZXJzaW9uIDIgZmlsZSwgZGlyZWN0b3J5IGFuZCBlcnJvciByb3dzLiBTY2FubmVyIHJhY2UgdGVzdHMgcGFzc2VkLgoKIyMgMjAyNi0xMi0xMwoKVmFsaWRhdGVkIGRpcmVjdCBTUUwgaW1wb3J0cyBhbmQgcm9sbGJhY2sgaW4gNjkgSlMgdGVzdHMgYW5kIGEgcmVhbCBTbG9wIHNtb2tlIHJ1bi4KCiMjIDIwMjYtMTItMTMKCkNvbXBhcmVkIG9uLWRpc2sgaW1wb3J0cyBhbmQgZnVsbCByZWJ1aWxkIGNvc3RzLiBLZXB0IHNoYXJlZCBpbmRleGVzIG9ubGluZSBhbmQgdmVyaWZpZWQgbW91bnRlZCByb2xsYmFjay4KCiMjIDIwMjYtMTItMTMKClB1Ymxpc2hlZCB0aGUgZnVsbCBwcm9qZWN0IHJlcG9ydCBpbiBnby1nby1wYXJjIG1haW4gYXQgMDRiZGRlNi4gVmVyaWZpZWQgaWRlbnRpY2FsIHJlcG9ydCBib2RpZXMuCgojIyAyMDI2LTEyLTEzCgpWZXJpZmllZCBib3RoIGRlcGxveWVkIHByb2ZpbGVzIGFuZCBob21lIGdlbmVyYXRpb24gMi4gUHVibGlzaGVkIGZpbmFsIHRpbWluZyB0byBnby1nby1wYXJjIGE5ZDFjZDQuCg=="
+    },
+    {
+      "path": "index.md",
+      "before": "d724759d01ffcf795ea4f689d45f7f1fa1411ebf51b5bd4fcbeee5fadd22c377",
+      "after": "LS0tClRpdGxlOiBCdWxrIFNRTGl0ZSBpbmdlc3Rpb24gZm9yIGRpc2sgc25hcHNob3RzClRpY2tldDogTkNEVS0wMDkKU3RhdHVzOiBjb21wbGV0ZQpUb3BpY3M6CiAgICAtIGRpc2stdXNhZ2UKICAgIC0gc2xvcApEb2NUeXBlOiBpbmRleApJbnRlbnQ6IGxvbmctdGVybQpPd25lcnM6IFtdClJlbGF0ZWRGaWxlczogW10KRXh0ZXJuYWxTb3VyY2VzOiBbXQpTdW1tYXJ5OiAiIgpMYXN0VXBkYXRlZDogMjAyNi0xMi0xM1QwMTowMjo0OC4zNTYzNDAwNTItMDU6MDAKV2hhdEZvcjogIiIKV2hlblRvVXNlOiAiIgotLS0KCiMgQnVsayBTUUxpdGUgaW5nZXN0aW9uIGZvciBkaXNrIHNuYXBzaG90cwoKTW92ZSBkaXNrIHNuYXBzaG90IHJvdyBwcmVwYXJhdGlvbiBpbnRvIHRoZSBzY2FubmVyLCBzZW5kIHJhdyBiYXRjaGVzIHRvIFNRTGl0ZSwgdmVyaWZ5IHB1YmxpY2F0aW9uIHNhZmV0eSBhbmQgY29tcGFyZSBpbmRleCBzdHJhdGVnaWVzLiBUaGUgZWFybGllciBwcm90b2NvbCBhbmQgZmlyc3QgbWVhc3VyZW1lbnRzIGFyZSBpbiBOQ0RVLTAwOC4KCi0gW1Byb2plY3QgcmVwb3J0XShkZXNpZ24tZG9jLzAxLXByb2ZpbGluZy1hbmQtcmVkZXNpZ25pbmctYS1zcWxpdGUtc25hcHNob3QtaW1wb3J0ZXIubWQpCi0gW0ltcGxlbWVudGF0aW9uIGRpYXJ5XShyZWZlcmVuY2UvMDEtaW1wbGVtZW50YXRpb24tZGlhcnkubWQpCi0gW01pbGVzdG9uZXNdKHRhc2tzLm1kKQotIFtIaXN0b3J5XShjaGFuZ2Vsb2cubWQpCg=="
+    }
+  ]
+}

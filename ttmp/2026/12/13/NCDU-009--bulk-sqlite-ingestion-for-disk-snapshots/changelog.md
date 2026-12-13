@@ -19,3 +19,7 @@ Compared on-disk imports and full rebuild costs. Kept shared indexes online and 
 ## 2026-12-13
 
 Published the full project report in go-go-parc main at 04bdde6. Verified identical report bodies.
+
+## 2026-12-13
+
+Verified both deployed profiles and home generation 2. Published final timing to go-go-parc a9d1cd4.

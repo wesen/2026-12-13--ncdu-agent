@@ -16,7 +16,7 @@ while (($#)); do
       [[ ${2:-} =~ ^[a-z][a-z0-9-]*$ ]] || fail 'Use a lowercase profile name'
       profile=$2; shift 2 ;;
     --port)
-      [[ $action = start && ${2:-} =~ ^[1-9][0-9]{0,4}$ ]] && (( $2 <= 65535 )) || fail 'Set a valid port at start'
+      [[ $action = start && ${2:-} =~ ^[1-9][0-9]{0,4}$ && $2 -le 65535 ]] || fail 'Set a valid port at start'
       port=$2; shift 2 ;;
     --exclude)
       [[ $action = start && -n ${2:-} ]] || fail 'Set an exclusion at start'
@@ -80,6 +80,27 @@ if s["n"]!=int(sys.argv[1]) or s["broken"] or s.get("failedN"):
   cli app trust ncdu hostfs --config "{\"store\":\"ncdu1\",\"version\":$version,\"root\":\"$label\"}" >/dev/null
   echo "Installed ncdu workbench snapshot $version"
 }
+show_login() {
+  local page="$state/login.html" dest temp
+  if [[ -n $profile ]]; then
+    # A confined browser may have a private /var/tmp. Publish only the short-lived
+    # HTML handoff, never a symlink to the server profile or a token in argv.
+    dest="$here/state"
+    if [[ ! -d $dest ]]; then
+      dest="$here/sign-in"
+      mkdir -p "$dest"
+    fi
+    [[ ! -L $dest && -O $dest && $(stat -c %a "$dest") = 700 ]] || fail 'Unsafe sign-in directory'
+    temp=$(mktemp "$dest/login-$profile.XXXXXXXX")
+    cat "$page" > "$temp"
+    page="$dest/login-$profile.html"
+    mv -fT "$temp" "$page"
+  fi
+  echo "Open file://$page within two minutes. Follow both links in order. Keep the page private."
+  if [[ ${1:-} = --open ]]; then
+    xdg-open "$page"
+  fi
+}
 launch() {
   tmux new-session -d -s "$session" bash "$here/run.sh" _serve "${options[@]}" "$1"
   echo "Starting in tmux session $session"
@@ -87,7 +108,7 @@ launch() {
     tmux has-session -t "=$session" 2>/dev/null || fail "Startup failed. Inspect $state/start.log"
     sleep 1
   done
-  echo "Open file://$state/login.html within two minutes. Keep that one-time link private."
+  show_login
 }
 case "${1:-}" in
   start)
@@ -105,8 +126,9 @@ if root == pwd.getpwuid(os.getuid()).pw_dir:
                     ".password-store", ".local/share/keyrings", ".local/share/kwalletd",
                     ".mozilla", ".thunderbird", ".codex", ".claude", ".pi", ".pki",
                     ".netrc", ".git-credentials", ".npmrc", ".env"])
-if os.path.commonpath([root, original]) == root:
-    exclude.append(os.path.relpath(original, root))
+for private in (original, os.path.join(os.path.dirname(original), "sign-in")):
+    if os.path.commonpath([root, private]) == root:
+        exclude.append(os.path.relpath(private, root))
 if any(any(part in ("", ".", "..") for part in name.split("/")) for name in exclude):
     sys.exit("Exclusions must be clean root-relative paths")
 with socket.socket() as probe:
@@ -203,6 +225,7 @@ PY
       wait "$child" || true
     done ;;
   login)
+    [[ $# = 1 || ( $# = 2 && $2 = --open ) ]] || fail 'Use login [--profile NAME] [--open]'
     [[ -s $state/ready ]] || fail 'Restart once to enable login renewal'
     supervisor=$(tmux list-panes -t "=$session" -F '#{pane_pid}')
     [[ $supervisor = "$(cat "$state/ready")" ]] || fail 'Private supervisor mismatch'
@@ -211,7 +234,7 @@ PY
     # Bound the local handoff wait to avoid hanging on a failed server.
     for ((i=0; i<100; i++)); do
       if [[ $(stat -c %i "$state/login.html") != "$old" ]]; then
-        echo "Open file://$state/login.html within two minutes. Follow both links in order."
+        show_login "${2:-}"
         exit 0
       fi
       sleep 0.1

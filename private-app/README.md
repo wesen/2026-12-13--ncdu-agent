@@ -68,10 +68,15 @@ avoid mixing sign-in cookies across ports.
 ```sh
 ./run.sh start --profile home --port 18321 /home/manuel
 ./run.sh enable-pi --profile home
-./run.sh login --profile home
+./run.sh login --profile home --open
 ```
 
-Open the printed file in the separate browser profile. Follow both sign-in
+The last command opens an owner-only HTML page in the default browser.
+Omit `--open` to open the printed file in a separate browser profile.
+The launcher copies just the one-time handoff into `state/login-home.html`
+under this checkout, or `sign-in/login-home.html` if there is no default
+profile. Browsers with a private `/var/tmp` can open this copy. Renew it
+with the same command if it expires after two minutes. Follow both sign-in
 links, then use **Scan directory** if no scan has started. Later, open
 http://apps.localhost:18321/ncdu in that browser profile. The optional
 `enable-pi` command enables external chat. Keep Auto off to review shared

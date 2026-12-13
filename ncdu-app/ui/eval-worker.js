@@ -13,7 +13,10 @@ function rpc(action, args) {
   });
 }
 
-var runtime = self.NCDU.components.makeRuntime({
+var runtime;
+function makeRuntime() {
+  return self.NCDU.components.makeRuntime({
+  disk: disk,
   now: function () { return Math.floor(Date.now() / 1000); },
   gen: function () { return generation; },
   exec: async function (ir) {
@@ -24,7 +27,8 @@ var runtime = self.NCDU.components.makeRuntime({
   },
   explain: function (ir) { return rpc('q.explain', { ir: ir }); },
   plan: function (op, ir, opts) { return rpc('plan.create', { op: op, ir: ir, expect: opts && opts.expect }); },
-});
+  });
+}
 
 var VARS = {};   // JSON values the agent chose to keep, by name
 
@@ -152,6 +156,7 @@ self.onmessage = function (e) {
   if (m.type !== 'eval') return;
 
   disk = m.disk; generation = m.gen;
+  if (!runtime) runtime = makeRuntime();
   var logs = [];
   var consoleShim = {
     log: function () { logs.push(Array.prototype.map.call(arguments, function (a) { return typeof a === 'string' ? a : yaml(a).trim(); }).join(' ')); },
@@ -171,7 +176,7 @@ self.onmessage = function (e) {
   } catch (e) { error = e; }
 
   Promise.resolve(out).then(function (value) {
-    var text = error ? 'Error: ' + (error.message || String(error)) : yaml(value).replace(/^\n/, '');
+    var text = error ? 'Error: ' + (error.message || String(error)) : typeof value === 'string' ? value : yaml(value).replace(/^\n/, '');
     if (logs.length) text = 'logs:\n' + logs.join('\n') + '\n---\n' + text;
     if (text.length > 9000) text = text.slice(0, 9000) + '\n… cut (' + text.length + ' chars). Return less: pick fields, slice arrays, aggregate first.';
     self.postMessage({ type: 'result', id: m.id, ok: !error, text: text, ms: Date.now() - t0 });

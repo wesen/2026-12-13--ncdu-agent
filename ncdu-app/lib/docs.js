@@ -2,10 +2,10 @@
 // autocomplete, the error messages and the model's reference. Derived by default,
 // authorable with doc({...}), dynamic with doc(cfg => ({...})).
 (function (root, factory) {
-  var api = factory();
+  var api = factory(typeof module !== 'undefined' && module.exports ? require('./ir.js') : root.NCDU.ir);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.NCDU = root.NCDU || {}).docs = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (IR) {
   'use strict';
 
   var COMPLETIONS = [
@@ -39,7 +39,7 @@
         if (n.field === 'size' && n.cmp === 'lt') return '.smaller(' + n.value + ')';
         if (n.field === 'mtime' && n.cmp === 'lt') return '.older(…)';
         if (n.field === 'mtime' && n.cmp === 'gt') return '.newer(…)';
-        return '.where(' + JSON.stringify(n.field + ' ' + n.cmp + ' ' + JSON.stringify(n.value)) + ')';
+        return '.where(' + [n.field, n.cmp, n.value].map(function (x) { return JSON.stringify(x); }).join(', ') + ')';
       case 'whereJs': return '.where(pure(…))';
       case 'groupBy': return '.groupBy(' + JSON.stringify(typeof n.key === 'string' ? n.key : 'fn') + ')';
       case 'orderBy': return '.orderBy(' + JSON.stringify(n.field) + ', ' + JSON.stringify(n.dir) + ')';
@@ -51,7 +51,7 @@
   function summarize(n) {
     var parts = [];
     (function walk(x) { if (!x) return; walk(x.of); parts.push(describeIr(x)); })(n);
-    return parts.join('');
+    return parts.join('') + (n && n.activity ? '.withActivity()' : '');
   }
 
   function returnsOf(n) {
@@ -61,8 +61,68 @@
     return 'row[]';
   }
 
-  function derived(component) {
+  // The disk worker, Docs panel and prompt examples use these same recipes.
+  var recipes = {
+    cleanup: 'const q = dirs("/demo").where("name","in",["node_modules",".venv"]).orderBy("alloc","desc").limit(10).withActivity()\nreturn ui.preview({title:"Cleanup",blocks:[ui.table(q,{columns:["path","alloc","nfiles","newestFileMtime","newestFilePath"]})]})',
+    'directory-table': 'return ui.preview({title:"Directories",blocks:[ui.table(dirs("/demo").top(10),{columns:["path","alloc","nfiles"]})]})',
+    'directory-activity': 'return await dirs("/demo").orderBy("alloc","desc").limit(3).withActivity().run()',
+    'largest-files': 'return await files().top(5).run()',
+    paths: 'const paths = ["/demo/a","/demo/b"]\nreturn await dirs("/demo").where("path","in",paths).run()',
+    filters: 'return await files().where("size","gt",1000000).top(5).run()',
+    groups: 'const q = files().groupBy("ext").orderBy("alloc","desc").limit(5)\nreturn ui.preview({title:"Extensions",blocks:[ui.table(q,{columns:["key","alloc","files"]})]})',
+  };
+  var topics = {
+    files: ['files() selects all indexed file entries. tree(path) selects a subtree. Fields: ' + IR.STRUCTURED_FIELDS.entries.join(', ') + '. .top(n) sorts by size. For allocated bytes use .orderBy("alloc","desc").limit(n).', 'largest-files'],
+    dirs: ['dirs("/demo") selects a directory and descendants. Fields: ' + IR.STRUCTURED_FIELDS.dirs.join(', ') + '. Overlapping directories double count. For last modified use .limit(n).withActivity().', 'directory-activity'],
+    filters: ['.where(field, comparison, value) before limit. Comparisons: ' + IR.CMPS.join(', ') + '. Use an array for in. No JS predicates. .under(path) for one subtree.', 'filters'],
+    paths: ['Multiple directories or exact paths: .where("path","in",paths). One directory: .where("path","eq",path). .under(path) includes descendants. Use absolute /demo paths. .at() is unavailable.', 'paths'],
+    groups: ['Group files by ext, kind or parent and dirs by parent. Grouped fields: ' + IR.STRUCTURED_FIELDS.grouped.join(', ') + '. The group label is key. File sums count repeated hard links.', 'groups'],
+    activity: ['Last modified file in each directory subtree: .limit(n).withActivity() adds oldestFileMtime, newestFileMtime (Unix seconds), newestFilePath. Empty means null. Sort and filter directory fields before enrichment. File dates do not establish creation time.', 'directory-activity'],
+    tiles: ['Return ui.preview({title,blocks}) directly. ui.table(q,{columns}) takes a query, before .run(). ui.validate(spec) checks shape locally. Preview checks live bindings. Only the owner saves. See ui.specDoc() for block kinds.', 'directory-table'],
+    limits: ['Metadata only. No bytes, shell, JS predicates in SQL, writes or persistent worker state. fx.status() reports index state, fx.errors() reports scan errors, fx.stat(path) reads one entry. scanned=2 means partial. .run() returns rows (up to 5000), total before final limit, ms and explain.'],
+  };
+  var aliases = { where:'filters', under:'paths', at:'paths', tree:'files', groupBy:'groups', withActivity:'activity', 'ui.preview':'tiles', 'ui.table':'tiles', limitations:'limits' };
+  function help(topic) {
+    if (!topic) return 'Private disk index. Use return help("topic"), help.search("last modified"), help.examples("cleanup") or dirs("/demo").help().\n' +
+      Object.keys(topics).map(function (k) { return k + ' — ' + topics[k][0].split('. ')[0]; }).join('\n');
+    if (topic === 'examples') return Object.keys(recipes).join(', ');
+    if (Object.hasOwn(aliases, topic)) topic = aliases[topic];
+    if (!Object.hasOwn(topics, topic)) return 'Topics: ' + Object.keys(topics).join(', ');
+    var t = topics[topic];
+    return t[0] + (t[1] ? '\n' + recipes[t[1]] : '');
+  }
+  help.examples = function (key) {
+    return Object.hasOwn(recipes, key) ? recipes[key] : help('examples');
+  };
+  help.search = function (text) {
+    var terms = text.toLowerCase().split(/\s+/);
+    return Object.keys(topics).filter(function (k) {
+      var body = (k + ' ' + help(k)).toLowerCase();
+      return terms.every(function (word) { return body.includes(word); });
+    });
+  };
+
+  function derived(component, disk) {
     var ir = component.toIR();
+    if (disk) {
+      var kind = IR.kindOfSource(ir);
+      var topic = { entries: 'files', grouped: 'groups', dirs: 'dirs' }[kind];
+      var verbs = COMPLETIONS.filter(function (c) {
+        if (['where', 'plan'].includes(c.prefix)) return false;
+        if (['older','ext'].includes(c.prefix)) return kind === 'entries';
+        if (['bigger','groupBy'].includes(c.prefix)) return kind !== 'grouped';
+        return true;
+      });
+      var field = kind === 'grouped' ? 'key' : 'name';
+      verbs.unshift({ prefix: 'where', insert: 'where("' + field + '","eq","example")', doc: topics.filters[0] });
+      if (kind === 'dirs') verbs.push({prefix:'withActivity', insert:'withActivity()', doc:topics.activity[0]});
+      return {
+        summary: summarize(ir), details: topics[topic][0] + '\n' + topics.filters[0],
+        params: component.params().schema, returns: kind + '[] (' + IR.fields(ir).join(', ') + ')',
+        examples: [recipes[topics[topic][1]]], completions: verbs, cost: component.lastCost,
+        tags: [], highlights: [], seeAlso: ['paths','tiles','limits']
+      };
+    }
     return {
       summary: summarize(ir),
       details: '',
@@ -137,5 +197,5 @@
     return d;
   }
 
-  return { derived: derived, merge: merge, make: makeDocNode, toMarkdown: toMarkdown, toPrompt: toPrompt, summarize: summarize, COMPLETIONS: COMPLETIONS };
+  return { help: help, topics: Object.keys(topics), derived: derived, merge: merge, make: makeDocNode, toMarkdown: toMarkdown, toPrompt: toPrompt, summarize: summarize, COMPLETIONS: COMPLETIONS };
 });

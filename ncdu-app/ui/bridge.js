@@ -38,6 +38,7 @@
   var runtime = null;
   function env() {
     return {
+      disk: state.disk,
       now: function () { return Math.floor(Date.now() / 1000); },
       gen: function () { return state.gen; },
       exec: function (ir) {

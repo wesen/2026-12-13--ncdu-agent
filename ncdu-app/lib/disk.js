@@ -302,13 +302,27 @@ function scanner(sql, alarm, disk, time) {
         ? totals.ndirs + 1
         : totals.nfiles
       : null;
-    return Object.assign(query.explain(sql, gen, n, count), {
+    const ex = query.explain(sql, gen, n, count);
+    if (n.activity) ex.plan.push('read oldest mtime and newest path/mtime per returned directory');
+    return Object.assign(ex, {
       gen,
       cache: 'none',
     });
   }
   function explain(n) {
     return describe(n, prepare(n).gen);
+  }
+  // A projection over the returned page, never a filter or an ordering key.
+  // Use the same literal prefix interval as tree(). The second ordering
+  // term gives a stable representative when build outputs share a timestamp.
+  function addActivity(gen, row) {
+    const scope = " FROM fs_entries WHERE gen=? AND path>=? AND path<? AND kind<>'dir'";
+    const start = row.path + '/', end = row.path + '0';
+    const oldest = sql.one('SELECT min(mtime) AS t' + scope, gen, start, end);
+    const newest = sql.one('SELECT mtime,path' + scope + ' ORDER BY mtime DESC,path LIMIT 1', gen, start, end);
+    row.oldestFileMtime = oldest.t;
+    row.newestFileMtime = newest ? newest.mtime : null;
+    row.newestFilePath = newest ? newest.path : null;
   }
   function run(n) {
     const startTime = Date.now();
@@ -317,6 +331,9 @@ function scanner(sql, alarm, disk, time) {
       sql,
       ['SELECT * FROM (' + p.sql.sql + ') LIMIT 5000'].concat(p.sql.params),
     );
+    if (n.activity) {
+      for (const row of rows) addActivity(gen, row);
+    }
     const ex = describe(n, gen);
     return {
       gen,

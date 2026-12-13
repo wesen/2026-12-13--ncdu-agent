@@ -33,11 +33,6 @@
 
   function clone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
 
-  function withPath(node, path) {
-    if (!node) return node;
-    if (node.op === 'tree' || node.op === 'dirs') return { op: node.op, path: path };
-    return Object.assign({}, node, { of: withPath(node.of, path) });
-  }
 
   // resolved params travel with the IR: the actor must evaluate a predicate with the same
   // configuration the author saw, and the cache key must change when a param changes.
@@ -50,7 +45,7 @@
     return n;
   }
 
-  var RESERVED = ['at', 'under', 'where', 'bigger', 'smaller', 'older', 'newer', 'ext', 'kind', 'groupBy',
+  var RESERVED = ['withActivity', 'under', 'where', 'bigger', 'smaller', 'older', 'newer', 'ext', 'kind', 'groupBy',
     'orderBy', 'top', 'limit', 'map', 'select', 'param', 'bind', 'params', 'doc', 'help', 'explain',
     'run', 'first', 'toIR', 'id', 'cache', 'fresh', 'plan', 'fragment', 'lastCost'];
 
@@ -91,17 +86,29 @@
         Object.keys(s.bindings).forEach(function (k) { out[k] = s.bindings[k]; });
         return out;
       }
-      function irWithCfg() { return withCfg(node, resolved()); }
+      function irWithCfg() {
+        var out = withCfg(node, resolved());
+        if (s.activity) out.activity = true;
+        return out;
+      }
 
-      cmp.at = function (path) {
-        guard.want('a path string', path, 'at(path)', 'at("/home/manuel/Videos")', guard.isStr);
-        return next(withPath(node, path));
+      if (env.disk) cmp.withActivity = function () {
+        if (IR.kindOfSource(node) !== 'dirs') throw new Error('withActivity() needs dirs("/demo").limit(n)');
+        return next(node, { activity: true });
       };
       cmp.under = function (path) {
+        if (Array.isArray(path)) throw new Error('under(path) takes one subtree. For exact rows use .where("path","in",paths).');
         guard.want('a path string', path, 'under(path)', 'under("/home/manuel")', guard.isStr);
         return next(ir.where(node, 'path', 'under', path));
       };
-      cmp.where = function (fn) {
+      cmp.where = function (fn, comparison, value) {
+        if (typeof fn === 'string' && arguments.length === 3) {
+          var filtered = ir.where(node, fn, comparison, clone(value));
+          var errors = IR.validate(filtered);
+          if (errors.length) throw new Error(errors.join(', '));
+          return next(filtered);
+        }
+        if (env.disk) throw new Error('Use .where(field, comparison, value), e.g. .where("name","in",[".venv","node_modules"]). No JavaScript predicates. See help("filters").');
         if (!IR.isPure(fn)) {
           throw guard.usageError('PureRequired',
             'where() takes a pure() predicate: where(pure(f => f.size > 1e8)). A bare function cannot be serialized, hashed or replayed. For a transform on a bounded result use map(pure(...)).',
@@ -176,7 +183,7 @@
       };
       cmp.doc = function (arg) {
         if (arg === undefined) {
-          var d = docs.derived(proxy);
+          var d = docs.derived(proxy, env.disk);
           if (typeof s.docOverride === 'function') d = docs.merge(d, s.docOverride({ params: resolved(), ir: node, gen: env.gen(), cost: lastCost }));
           else if (s.docOverride) d = docs.merge(d, s.docOverride);
           return docs.make(d);
@@ -275,8 +282,9 @@
         defined: function () { return Object.keys(fragments); },
       },
     };
+    if (env.disk) runtime.help = docs.help;
     return runtime;
   }
 
-  return { makeRuntime: makeRuntime, parseBytes: parseBytes, parseAge: parseAge, withCfg: withCfg, withPath: withPath };
+  return { makeRuntime: makeRuntime, parseBytes: parseBytes, parseAge: parseAge, withCfg: withCfg };
 });

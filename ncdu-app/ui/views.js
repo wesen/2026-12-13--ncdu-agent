@@ -247,10 +247,25 @@
   var docs = {
     title: 'Docs', about: 'the API and the tile spec, generated from the code',
     render: function (el, host) {
+      if (N.bridge.state.disk) {
+        var text = h('pre.src', N.docs.help());
+        var topics = N.docs.topics.concat(['examples']).map(function (topic) {
+          return h('button.link', { onclick: function () {
+            text.textContent = N.docs.help(topic);
+          } }, topic);
+        });
+        N.clear(el).appendChild(panel([
+          head('Docs', 'Private index · /eval return help("filters")'),
+          h('div.toolbar', topics), text,
+          h('h3', 'Copy a complete example into /eval'),
+          h('pre.src', N.docs.help.examples('cleanup')),
+          h('h3', 'Tile specification'), h('pre.src', N.spec.doc().toPrompt())
+        ]));
+        return;
+      }
       var apiDoc = rt().files().doc();
       N.clear(el).appendChild(panel([
-        head('Docs', N.bridge.state.disk ? 'Private index · SQL filters only. No whereJs, content reads or file changes.' : 'generated from the registry'),
-        N.bridge.state.disk ? h('pre.src', '/eval return await files().top(5).run()\n/eval return await save("big", files().top(20))\n/eval return await fx.status()') : null,
+        head('Docs', 'generated from the registry'),
         h('h3', 'the query API'),
         h('pre.src', apiDoc.toPrompt()),
         h('div.md', { html: N.md.render(apiDoc.toMarkdown()).html }),

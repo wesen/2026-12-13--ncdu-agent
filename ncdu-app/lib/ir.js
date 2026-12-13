@@ -40,8 +40,13 @@
   var STRUCTURED_FIELDS = {
     entries: ['path', 'name', 'parent', 'ext', 'kind', 'size', 'alloc', 'mtime', 'nlink'],
     dirs: ['path', 'name', 'parent', 'depth', 'size', 'bytes', 'alloc', 'nfiles', 'ndirs', 'dupBytes', 'scanned'],
-    grouped: ['key', 'bytes', 'alloc', 'files', 'count'],
+    grouped: ['key', 'bytes', 'alloc', 'files'],
   };
+  var ACTIVITY_FIELDS = ['oldestFileMtime', 'newestFileMtime', 'newestFilePath'];
+  function fields(n) {
+    var cols = STRUCTURED_FIELDS[kindOfSource(n)] || [];
+    return n.activity ? cols.concat(ACTIVITY_FIELDS) : cols.slice();
+  }
   var CMPS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'like', 'under'];
   var PARAMS = { $self: 1 };
 
@@ -58,6 +63,8 @@
     var errs = [];
     if (!n || typeof n !== 'object') return ['not a component: ' + String(n)];
     if (depth > 24) return ['too deep (max 24 nested components)'];
+    if (n.activity && (depth || n.op !== 'limit' || kindOfSource(n) !== 'dirs'))
+      errs.push('withActivity() needs a limited directory query, e.g. dirs("/demo").limit(10).withActivity()');
     switch (n.op) {
       case 'files': case 'tree': case 'dirs': break;
       case 'where': {
@@ -65,6 +72,7 @@
         if (!CMPS.includes(n.cmp)) errs.push('cmp "' + n.cmp + '" (one of ' + CMPS.join(', ') + ')');
         var fields = STRUCTURED_FIELDS[k] || [];
         if (!fields.includes(n.field)) errs.push('field "' + n.field + '" on ' + k + ' (one of ' + fields.join(', ') + ')');
+        if (n.cmp === 'under' && n.field !== 'path') errs.push('under requires path');
         if (n.cmp === 'in' && !Array.isArray(n.value)) errs.push('in wants an array');
         break;
       }
@@ -90,5 +98,5 @@
 
   function id(n) { return pure.hash(pure.canonical(n)); }
 
-  return { pure: pureFn, isPure: isPure, ir: ir, validate: validate, id: id, kindOfSource: kindOfSource, STRUCTURED_FIELDS: STRUCTURED_FIELDS, CMPS: CMPS };
+  return { fields: fields, pure: pureFn, isPure: isPure, ir: ir, validate: validate, id: id, kindOfSource: kindOfSource, STRUCTURED_FIELDS: STRUCTURED_FIELDS, CMPS: CMPS };
 });

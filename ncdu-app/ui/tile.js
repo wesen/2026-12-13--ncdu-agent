@@ -114,7 +114,7 @@
     var v = r[c];
     if (v == null) return '—';
     if (c === 'size' || c === 'alloc' || c === 'bytes') return bytes(v);
-    if (c === 'mtime' || c === 'at') return N.fmt.date(v);
+    if (c === 'mtime' || c === 'oldestFileMtime' || c === 'newestFileMtime' || c === 'at') return N.fmt.date(v);
     if (c === 'verdict') return chip(String(v), v === 'broken' ? 'bad' : v === 'suspicious' ? 'warn' : v === 'ok' ? 'good' : 'muted');
     if (typeof v === 'number') return N.fmt.count(v);
     return String(v);

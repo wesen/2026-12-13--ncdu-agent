@@ -31,7 +31,7 @@ publish() {
   mkdir "$bundle"/{lib,ui,sql}
   cp "$here"/{actor.js,app.json} "$app/index.html" "$bundle/"
   cp "$app"/lib/{components,disk,dock,docs,fmt,guard,ir,md,pure,query,spec,workbench}.js "$bundle/lib/"
-  cp "$app"/ui/{agent.js,bridge.js,eval-worker.js,h.js,layout.js,main.js,styles.css,tile.js,treemap.js,views.js} "$bundle/ui/"
+  cp "$app"/ui/{agent.js,bridge.js,eval-worker.js,h.js,layout.js,main.js,styles.css,threads.js,tile.js,treemap.js,views.js} "$bundle/ui/"
   cp "$app"/sql/00{1_index,2_results,4_walk}.sql "$bundle/sql/"
   python3 "$here/worker.py" "$bundle"
   version=$(cli push "$bundle" --store ncdu -o json | python3 -c 'import json,sys;print(int(json.load(sys.stdin)["n"]))')

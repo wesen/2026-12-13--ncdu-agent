@@ -148,7 +148,7 @@
   function render(el) {
     if (chat) { N.clear(el).appendChild(chat); return el; }
     var disk = N.bridge.state.disk;
-    var effort = h('select', {title: 'Reasoning effort · each level has a separate conversation'},
+    var effort = h('select', {title: 'Changing effort starts a new thread'},
       ['low', 'medium', 'high', 'xhigh'].map(function (level) { return h('option', {value: level}, level); }));
     effort.value = 'medium';
     var auto = h('input#agent-auto', { type: 'checkbox', autocomplete: 'off' });
@@ -160,7 +160,7 @@
     var expand = h('button.btn', 'Expand');
     var sendBtn = h('button.btn.primary', 'Send');
     var stopBtn = h('button.btn', { disabled: true }, 'Stop');
-    var ctl = null, session = null, current = null;
+    var ctl = null, threads = null, current = null;
     var following = true;
     function follow() {
       if (following) log.scrollTop = log.scrollHeight;
@@ -210,7 +210,7 @@
 
     // Slop already reduces patches and reconnect snapshots into ordered parts.
     // Keep the DOM nodes keyed so an update cannot replace a pending approval.
-    function startTurn() {
+    function startTurn(replay) {
       var parts = h('div.parts');
       var status = h('div.turn-status', {role: 'status'}, 'Connecting…');
       say('agent', h('div', [parts, status]));
@@ -218,7 +218,7 @@
       function tool(id) {
         var key = 'tool:' + id;
         if (!nodes.has(key)) {
-          var card = h('details.evalcard', {open: true}, [
+          var card = h('details.evalcard', {open: !replay}, [
             h('summary.eval-hd', [h('b', 'eval'), h('span.muted', 'preparing…')]),
             h('pre.tool-code'), h('pre.eval-out'),
           ]);
@@ -244,7 +244,7 @@
           } else {
             if (!node) {
               node = p.kind === 'thinking'
-                ? h('details.thinking', {open: true}, [h('summary', 'Thinking'), h('div.thought')])
+                ? h('details.thinking', {open: !replay}, [h('summary', 'Thinking'), h('div.thought')])
                 : h('div.reply');
               nodes.set(key, node);
             }
@@ -257,7 +257,16 @@
                 node.querySelector('summary').textContent = final ? 'Thinking' : 'Thinking…';
               } else {
                 // Avoid re-running live query cards for every token.
-                N.clear(node).appendChild(final ? renderAnswer(p.text) : h('div.answer.md', {html: N.md.render(p.text).html}));
+                if (replay) {
+                  // No live bindings when reading history. Keep the original spec visible.
+                  var md = N.md.render(p.text);
+                  var saved = h('div.answer.md', {html:md.html});
+                  saved.querySelectorAll('.inline-card').forEach(function (slot) {
+                    var original = md.cards[+slot.dataset.card];
+                    if (original) N.clear(slot).appendChild(h('pre',original.body));
+                  });
+                  N.clear(node).appendChild(saved);
+                } else N.clear(node).appendChild(final ? renderAnswer(p.text) : h('div.answer.md', {html: N.md.render(p.text).html}));
               }
             }
           }
@@ -383,36 +392,61 @@
       'await fx.status() gives unique directory totals, scanned=2 means partial. File sums count hard links repeatedly. fx.errors(), fx.stat(path) read metadata. No bytes, shell, writes or saved state.',
       'To propose a view, output fenced tile JSON e.g. {"v":1,"title":"Largest","blocks":[{"kind":"table","columns":["path","size"],"bind":{"q":{"op":"limit","n":5,"of":{"op":"files"}}}}]}. Only the owner can save it.',
     ].join('\n');
-    effort.onchange = function () {
-      if (session) session.close();
-      session = null;
-      say('agent', h('div.muted', 'Switched to the ' + effort.value + ' conversation.'));
-    };
+    function welcome() {
+      say('agent', h('div.muted', [
+        disk ? (N.bridge.state.agentAvailable ? 'Chat sends prompts to Lunaroute. ' : 'Model access is off. ') : '',
+        'Run locally with ', h('code', '/eval return await files().top(3).run()'), ' · Ctrl+Enter sends',
+      ]));
+    }
+
+    function restore(turns, running) {
+      auto.checked = false;
+      following = false;
+      N.clear(transcript);
+      if (!turns.length) welcome();
+      turns.forEach(function (turn) {
+        if (turn.question) say('you', h('span',turn.question.text));
+        var a = turn.answer;
+        if (!a) return;
+        var view = startTurn(true);
+        view.update(a);
+        view.finish(a, a.error ? new Error(a.error) : null);
+        if (a.status === 'stopped') say('agent',h('div.muted','Stopped'));
+      });
+      if (running) say('agent', h('div.muted','This run is still active. Use Actions → Reload threads to update.'));
+      latest();
+    }
+
+    function options(title) {
+      return {
+        title: title, system: SYSTEM, tools: TOOLS,
+        modelTier: disk && effort.value === 'xhigh' ? 'complex' : 'default',
+        effort: disk && effort.value !== 'xhigh' ? effort.value : undefined,
+        maxRounds: 24, toolTimeout: 120000,
+      };
+    }
 
     async function send() {
       var text = composer.value.trim();
-      if (!text || ctl) return;
+      if (!text || ctl || threads?.busy()) return;
       composer.value = '';
       latest();
       if (/^\/eval\s/.test(text)) {
         say('you', h('span', text));
-        await runTool({ code: text.replace(/^\/eval\s/, ''), note: 'manual eval' });
+        threads?.lock(true);
+        try { await runTool({ code: text.replace(/^\/eval\s/, ''), note: 'manual eval' }); }
+        finally { threads?.lock(false); }
         return;
       }
       say('you', h('span', text));
       ctl = new AbortController();
-      effort.disabled = true;
+      threads?.lock(true);
       stopBtn.disabled = false;
       current = startTurn();
       sendBtn.disabled = true;
       try {
         if (!N.bridge.state.agentAvailable) throw new Error('the agent capability is off for this viewer');
-        session = session || await N.bridge.agent.open(disk ? 'ncdu:disk:' + effort.value : 'ncdu:main:default', {
-          title: 'ncdu', system: SYSTEM, tools: TOOLS,
-          modelTier: disk && effort.value === 'xhigh' ? 'complex' : 'default',
-          effort: disk && effort.value !== 'xhigh' ? effort.value : undefined,
-          maxRounds: 24, toolTimeout: 120000,
-        });
+        var session = await threads.connect();
         var context = disk ? 'Private read-only metadata index' : 'index: gen ' + N.bridge.state.gen + ' · ' + (N.bridge.state.status ? N.bridge.state.status.files + ' files, ' + bytes(N.bridge.state.status.bytes) : '');
         var r = await session.send(text, {
           context: context,
@@ -424,7 +458,7 @@
         current.finish(null, e);
       } finally {
         current.decisions.forEach(function (decline) { decline(); });
-        effort.disabled = false;
+        threads?.lock(false);
         sendBtn.disabled = false;
         ctl = null;
         stopBtn.disabled = true;
@@ -443,10 +477,12 @@
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); send(); }
     });
 
-    say('agent', h('div.muted', [
-      disk ? (N.bridge.state.agentAvailable ? 'Chat sends prompts to Lunaroute. ' : 'Model access is off. ') : '',
-      'Run locally with ', h('code', '/eval return await files().top(3).run()'), ' · Ctrl+Enter sends',
-    ]));
+    welcome();
+    if (N.bridge.agent) {
+      threads = N.threads.create({effort:effort, composer:composer, send:sendBtn, restore:restore, options:options});
+      chat.insertBefore(threads.element, chat.firstChild);
+      threads.init();
+    }
     return el;
   }
 

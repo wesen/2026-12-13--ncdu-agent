@@ -18,7 +18,30 @@ const w = dom.window,
   doc = w.document;
 const actions = [],
   turns = [];
-let stream;
+let stream, preferences, download;
+const savedThreads = [
+  { id: 'old', key: 'ncdu:disk:medium', title: 'Older analysis' },
+];
+const recording = [
+  {
+    question: { text: 'Original question' },
+    answer: {
+      status: 'finished',
+      parts: [
+        { kind: 'thinking', id: 'first', text: 'Recorded thinking' },
+        {
+          kind: 'tool',
+          id: 'old-eval',
+          name: 'eval',
+          input: { code: 'return await ui.remove("mine")' },
+          result: 'Recorded result',
+          executor: { assignmentId: 'private-id' },
+        },
+        { kind: 'text', id: 'answer', text: 'Recorded reply' },
+      ],
+    },
+  },
+];
 const mods = {
   slop: {
     async call(action, args) {
@@ -34,11 +57,36 @@ const mods = {
   user: { me: async () => ({ id: 'owner' }) },
   db: {
     collection: () => ({ get: async () => ({ docs: [] }) }),
-    doc: () => ({ get: async () => ({ exists: false }), set: async () => {} }),
+    doc: (path) => ({
+      get: async () => ({
+        exists: path === 'threads/owner' && !!preferences,
+        data: () => preferences,
+      }),
+      set: async (data) => {
+        if (path === 'threads/owner') preferences = structuredClone(data);
+      },
+    }),
+  },
+  downloads: {
+    save: async (req) => {
+      download = req;
+    },
   },
   agent: {
+    list: async () => savedThreads.slice(),
+    transcript: async (id) => (id === 'old' ? recording : []),
     async open(key, options) {
+      let row = savedThreads.find((t) => t.key === key);
+      if (!row) {
+        row = { id: 's' + savedThreads.length, key, title: options.title };
+        savedThreads.push(row);
+      }
       return {
+        id: row.id,
+        close() {},
+        async delete() {
+          savedThreads.splice(savedThreads.indexOf(row), 1);
+        },
         async send(code, { onAnswer }) {
           if (code === 'stream')
             return new Promise((resolve) => {
@@ -108,6 +156,58 @@ async function test() {
     box.value = text;
     doc.querySelector('.chat-buttons .primary').click();
   }
+  await until(
+    () =>
+      doc.querySelector('.thread-tab.selected') &&
+      !doc.querySelector('.new-thread').disabled,
+  );
+  assert.match(
+    doc.querySelector('.transcript').textContent,
+    /Recorded thinking.*Recorded result.*Recorded reply/,
+  );
+  assert.equal(turns.length, 0);
+  assert(!actions.includes('tile.delete'));
+  const add = doc.querySelector('.new-thread');
+  const menu = doc.querySelector('.thread-actions');
+  function choose(action) {
+    menu.value = action;
+    menu.dispatchEvent(new w.Event('change'));
+  }
+  choose('rename');
+  doc.querySelector('.thread-edit input').value = 'Renamed';
+  doc.querySelector('.thread-edit .primary').click();
+  await until(() => !menu.disabled && preferences?.titles.old === 'Renamed');
+  choose('json');
+  await until(() => download && !menu.disabled);
+  assert.equal(JSON.parse(download.data).turns.length, 1);
+  assert(!download.data.includes('private-id'));
+  choose('md');
+  await until(() => download.filename.endsWith('.md') && !menu.disabled);
+  assert.match(download.data, /Recorded result/);
+  add.click();
+  await until(() => !add.disabled && savedThreads.length === 2);
+  assert(
+    !doc.querySelector('.transcript').textContent.includes('Recorded reply'),
+  );
+  assert.notEqual(preferences.active, 'old');
+  doc.querySelectorAll('.thread-tab')[1].click();
+  await until(() => !menu.disabled && preferences.active === 'old');
+  assert.equal(
+    doc.querySelector('.thread-tab.selected').textContent,
+    'Renamed',
+  );
+  assert.equal(turns.length, 0);
+  doc.querySelectorAll('.thread-tab')[0].click();
+  await until(() => !menu.disabled && preferences.active !== 'old');
+  choose('delete');
+  assert.equal(savedThreads.length, 2);
+  doc.querySelector('.thread-edit .primary').click();
+  await until(() => !menu.disabled && savedThreads.length === 1);
+  add.click();
+  await until(() => !add.disabled && savedThreads.length === 2);
+  console.log(
+    'Replay, thread creation, rename, switch, exports and confirmed deletion passed',
+  );
   send('/eval return (await files().top(3).run()).rows.length');
   await until(() => doc.querySelector('.eval-out')?.textContent === '4');
   doc.querySelector('.files-table tbody tr').click();

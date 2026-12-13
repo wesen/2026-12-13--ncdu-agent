@@ -15,6 +15,11 @@
           "path": "layout/{self}",
           "read": "self",
           "write": "self"
+        },
+        {
+          "path": "threads/{self}",
+          "read": "self",
+          "write": "self"
         }
       ]
     },
@@ -24,6 +29,7 @@
       ]
     },
     "sample": {},
-    "agent": {}
+    "agent": {},
+    "downloads": true
   }
 }

@@ -435,3 +435,67 @@ Compare the enable-pi branch with Desktop's grantLLM and check the live llm usag
 ### Technical details
 
 No restart, counter reset, rescan or group policy change was necessary.
+
+## Step 8: Recover existing conversations and support edge drops
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> › also, record transcripts to db (if not done already), allow creating new threads, etc... Just like in bench.
+>
+> › also let me know what from bench in the agent could be missing, or from some other use(agent) apps in there
+
+**User follow-up (verbatim)**
+
+> also allow splitting tiles when dragging like a window manager like in -rw--rw-rw-r-- 1 manuel manuel  394459 Nov  7 10:48 '/home/manuel/Downloads/form-skate-agent-design-system(2).zip'rw-r-- 1 manuel manuel 5659421 Oct 31 14:47  /home/manuel/Downloads/form-skate-workbench-full.zip and
+
+**Assistant interpretation** Preserve conversations across reloads, allow independent threads, compare related apps and match Form Skate's docking behavior.
+
+**Inferred user intent** Investigate multiple disk questions and arrange the workbench without losing prior findings.
+
+### What I did
+
+Slop's session service already stores sessions, model turns and timeline entities in separate SQLite databases. A read-only count showed one session and six model turn rows. Projecting the saved timeline with Slop's Timeline class yielded seven user questions, 33 thinking parts and 35 tool calls. No prompts, results or filenames were printed. The difference illustrates why a SQL turn count does not measure the number of questions in a conversation.
+
+Slop commit c55d8711, pushed to PR 69, adds agent.transcript(id) on the existing authorized snapshot endpoint. The private app selects the last thread, lists earlier sessions by their existing keys, saves viewer-specific titles, and provides confirmed deletion and export actions. Switching clears Auto and closes the previous event stream. Unsent drafts stay in page memory.
+
+Dock commit 425125b uses the interaction geometry from formskate/app/ui/dock.jsx in the full archive. The design-system archive contains AgentPanel, ThreadTabs and Step examples. The existing dock already supported splitting the tree. The new pointer interaction draws a half-tile preview or an insertion marker, with a drag label and cancellation.
+
+### Why
+
+A second transcript database would duplicate sensitive data and could diverge from the provider conversation. Slop's text-only history omits tools. The existing timeline reconstructs both completed and failed turns in creation order. A read-only GET avoids registering an executor merely to view history.
+
+### What worked
+
+39 runtime tests, 69 workbench tests and the disposable profile smoke test passed. A synthetic session restored thinking and an old eval without running it. Tests covered creating and switching sessions, renaming, both exports, deletion confirmation, all split directions, cancellation, merging, tab insertion, gutter persistence and normalized layout round trips.
+
+The private deployment checked that no run or scan was active before restarting. Snapshot 6 activated without reported errors. The index retained generation 1 with 1,309,736 walked entries. The Desktop owner's token grant remained unlimited.
+
+### What didn't work
+
+The old gutter computed its drag position against the wrong boundary and committed the original tree on release. New tiles could also reuse a restored numeric ID. The revised gutter changes the two adjacent flex weights during the gesture and writes the resulting sizes once. Normalization repairs colliding IDs.
+
+### What I learned
+
+Bench's thread menu in web/bench/src/ui/threads.js also supports editable long-conversation summaries, bookmarks, scoped context and subagent threads. Grove versions session keys and primes new sessions with previous turns. Pinboard accepts pasted images and shows attachments. Those additions need explicit disclosure controls for private paths. Proposal writes, edits and undo conflict with the requested read-only model.
+
+### What was tricky to build
+
+Replaying a formatted card through its live renderer would invoke the current generation's queries. History displays the original card specification and recorded tool results. Markdown export quotes untrusted output as literal blocks. JSON omits frontend executor assignment metadata.
+
+### What warrants a second pair of eyes
+
+The DOM tests supply synthetic geometry. Browser-native drag, touch and save dialogs need an interactive check. A session being used in another tab is a snapshot here. Reload threads fetches its current state. Manual console input and withheld results remain outside the model transcript.
+
+### What should be done in the future
+
+Prioritize explicit context selection and a reviewed summary for continuing long investigations. Do not silently forward old file listings when changing models.
+
+### Code review instructions
+
+Trace web/runtime/src/agent.ts and its GET-only test in the Slop worktree, then ncdu-app/ui/threads.js and the restore path in ui/agent.js. For docking compare ui/layout.js with lib/dock.js. Run pnpm test in ncdu-app and the private smoke test from a disposable profile.
+
+### Technical details
+
+Active conversation and titles use threads/{self}. Layout uses layout/{self}. Both paths are collection/document pairs with the self segment last. User-triggered downloads use Slop's confirmation flow. The model's worker RPC list is unchanged.

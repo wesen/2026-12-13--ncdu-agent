@@ -181,3 +181,14 @@ summary.eval-hd .muted { float: right; }
 .toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--panel2); border: 1px solid var(--line); padding: 7px 14px; border-radius: 20px; opacity: 0; transition: .18s; pointer-events: none; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .toast.bad { border-color: var(--bad); color: var(--bad); }
+
+/* Session controls remain visible while the transcript scrolls. */
+.threads { min-width: 0; }
+.thread-row, .thread-tabs, .thread-edit:not([hidden]) { display: flex; align-items: center; gap: 4px; }
+.thread-tabs { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.thread-tab { background: transparent; color: var(--muted); border: 0; border-bottom: 2px solid transparent; cursor: pointer; flex: none; padding: 4px 8px; max-width: 24ch; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.thread-tab.selected { color: var(--fg); border-color: var(--accent); background: var(--panel2); }
+.thread-actions { width: 10ch; }
+.thread-edit { margin-top: 4px; }
+.thread-edit input, .thread-edit span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.thread-edit input, .chat select { color: var(--fg); background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 3px; }

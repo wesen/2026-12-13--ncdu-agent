@@ -168,6 +168,9 @@
     loadTiles: loadTiles, watchTiles: watchTiles, knownViews: knownViews,
     loadLayout: loadLayout, saveLayout: saveLayout, loadViews: loadViews,
     rescan: rescan, tileView: tileView,
+    threadPreferences: function () {
+      return db && !state.visitor.guest ? db.doc('threads/' + state.visitor.id) : null;
+    },
     get agent() { return agentCap; },
     get visitor() { return state.visitor; },
   };

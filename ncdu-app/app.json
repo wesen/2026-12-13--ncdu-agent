@@ -8,6 +8,7 @@
       "rules": [
         { "path": "tiles", "read": "view", "write": "admin" },
         { "path": "layout/{self}", "read": "self", "write": "self" },
+        { "path": "threads/{self}", "read": "self", "write": "self" },
         { "path": "views", "read": "view", "write": "interact" },
         { "path": "docs", "read": "view", "write": "admin" }
       ]

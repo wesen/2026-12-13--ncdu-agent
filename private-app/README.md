@@ -118,3 +118,33 @@ Refresh the workbench after upgrading. The page renders provider thinking when
 available, assistant text and eval calls in creation order. Open an eval to
 inspect its code and local result. Scroll up to pause automatic following.
 **Latest ↓** resumes it. **Expand** enlarges the pane and Escape restores it.
+
+## Threads and saved transcripts
+
+The private workbench needs Slop commit `c55d8711` for
+`agent.transcript(id)`. Upgrade the Slop worktree and restart the server
+before deploying the app. Refresh the browser after deployment.
+
+Use **+ Thread** for a fresh model conversation. Select a tab to restore it.
+**Actions** offers Rename, Save Markdown, Save JSON, Reload threads and
+Delete thread. Deletion requires confirmation. Exports may contain private
+paths. Slop asks before saving. Changing effort creates a new conversation
+because the server fixes inference settings when a session opens. Auto starts
+off for each selected conversation.
+
+Slop keeps the authoritative session, model turns and ordered timeline under
+`state/data/agent/`. The app stores the selected session and renamed titles in
+`threads/{self}`. Replay shows saved prompts, provider thinking when present,
+answers, eval inputs and returned results. It executes no code, makes no
+model request and shows the original card specifications without refreshing
+their queries. Manual /eval, unsent drafts and results withheld from the
+provider stay outside the transcript. Use **Reload threads** for changes
+made in another tab.
+
+## Arranging the workbench
+
+Drag a tab toward a tile's left, right, top or bottom edge. Release when
+the preview highlights the intended half. Drop in the center to join tabs.
+Drop on a tab strip to insert at the marker. Escape cancels a drag. Resize
+adjacent tiles by dragging the gutter. Slop stores the layout in
+`layout/{self}` independently of the selected conversation.

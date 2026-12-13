@@ -18,7 +18,11 @@ const w = dom.window,
   doc = w.document;
 const actions = [],
   turns = [];
-let stream, preferences, download;
+let stream, download;
+let preferences = Object.freeze({
+  titles: Object.freeze({}),
+  generated: Object.freeze({}),
+});
 const savedThreads = [
   { id: 'old', key: 'ncdu:disk:medium', title: 'Older analysis' },
 ];
@@ -45,7 +49,18 @@ const recording = [
     },
   },
 ];
+const samples = [];
 const mods = {
+  sample: async (prompt, options) => {
+    samples.push({ prompt, options });
+    if (samples.length > 1) return { text: 'incomplete {' };
+    return {
+      text: JSON.stringify({
+        title: 'Model title',
+        summary: 'Review local storage <img> and file extensions.',
+      }),
+    };
+  },
   slop: {
     async call(action, args) {
       actions.push(action);
@@ -72,7 +87,11 @@ const mods = {
         data: () => preferences,
       }),
       set: async (data) => {
-        if (path === 'threads/owner') preferences = structuredClone(data);
+        if (path === 'threads/owner') {
+          preferences = structuredClone(data);
+          Object.freeze(preferences.titles);
+          Object.freeze(preferences.generated);
+        }
       },
     }),
   },
@@ -185,10 +204,63 @@ async function test() {
     menu.value = action;
     menu.dispatchEvent(new w.Event('change'));
   }
+  const historyButton = doc.querySelector('.history-open');
+  const items = () => doc.querySelectorAll('.history-item');
+  const search = doc.querySelector('.thread-history input[type=search]');
+  const only = doc.querySelector('.thread-history input[type=checkbox]');
+  box.value = 'keep my unsent draft';
+  doc.querySelector('.thread-close').click();
+  await until(() => !menu.disabled && preferences?.closed.includes('old'));
+  assert.equal(savedThreads.length, 1);
+  assert.equal(doc.querySelectorAll('.thread-tab').length, 0);
+  choose('refresh');
+  await until(() => !menu.disabled);
+  assert.equal(doc.querySelectorAll('.thread-tab').length, 0);
+  historyButton.click();
+  only.click();
+  assert.equal(items().length, 1);
+  assert.match(items()[0].textContent, /Reopen.*Recorded reply/);
+  assert.doesNotMatch(items()[0].textContent, /thinking|Recorded result/);
+  search.value = 'no matching phrase';
+  search.dispatchEvent(new w.Event('input'));
+  assert.equal(items().length, 0);
+  search.value = 'REPLY';
+  search.dispatchEvent(new w.Event('input'));
+  items()[0].click();
+  await until(() => !menu.disabled && preferences.active === 'old');
+  assert.equal(box.value, 'keep my unsent draft');
+  assert.equal(preferences.closed.length, 0);
+  assert.equal(samples.length, 0);
   choose('rename');
   doc.querySelector('.thread-edit input').value = 'Renamed';
   doc.querySelector('.thread-edit .primary').click();
   await until(() => !menu.disabled && preferences?.titles.old === 'Renamed');
+  choose('summary');
+  assert.equal(samples.length, 0);
+  doc.querySelector('.thread-edit .primary').click();
+  await until(() => !menu.disabled && preferences.generated?.old);
+  assert.equal(samples.length, 1);
+  assert.equal(samples[0].options.tools, undefined);
+  assert.match(samples[0].prompt, /Recorded reply/);
+  assert.doesNotMatch(
+    samples[0].prompt,
+    /Recorded thinking|Recorded result|remove|private-id/,
+  );
+  assert.match(items()[0].textContent, /Renamed.*local storage.*AI summary/);
+  assert(!items()[0].querySelector('img'));
+  doc.querySelector('.history-head button').click();
+  choose('summary');
+  doc.querySelector('.thread-edit .primary').click();
+  await until(() => !menu.disabled && samples.length === 2);
+  assert.match(
+    doc.querySelector('#toast').textContent,
+    /No usable description/,
+  );
+  assert.match(preferences.generated.old.summary, /local storage/);
+  assert.equal(preferences.titles.old, 'Renamed');
+  console.log(
+    'Close, reopen, filter, drafts, local and confirmed AI descriptions, failed regeneration passed',
+  );
   choose('json');
   await until(() => download && !menu.disabled);
   assert.equal(JSON.parse(download.data).turns.length, 1);
@@ -202,7 +274,14 @@ async function test() {
     !doc.querySelector('.transcript').textContent.includes('Recorded reply'),
   );
   assert.notEqual(preferences.active, 'old');
-  doc.querySelectorAll('.thread-tab')[1].click();
+  choose('others');
+  await until(() => !menu.disabled && preferences.closed.includes('old'));
+  assert.equal(savedThreads.length, 2);
+  assert.equal(doc.querySelectorAll('.thread-tab').length, 1);
+  historyButton.click();
+  only.click();
+  assert.equal(items().length, 1);
+  items()[0].click();
   await until(() => !menu.disabled && preferences.active === 'old');
   assert.equal(
     doc.querySelector('.thread-tab.selected').textContent,
@@ -249,6 +328,9 @@ async function test() {
   send('return (await files().top(3).run()).rows.length');
   await until(() => turns.length === 3);
   assert.equal(turns[2].text, '4');
+  assert(
+    !/^Thread /.test(doc.querySelector('.thread-tab.selected').textContent),
+  );
   assert(!button());
   send('return await ui.remove("mine")');
   await until(() => turns.length === 4);

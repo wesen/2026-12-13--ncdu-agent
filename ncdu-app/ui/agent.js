@@ -548,6 +548,7 @@
           onAnswer: current.update,
         });
         current.finish(r);
+        threads.completed(text, r.text);
       } catch (e) {
         current.finish(null, e);
       } finally {

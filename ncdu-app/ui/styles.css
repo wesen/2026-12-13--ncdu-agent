@@ -195,3 +195,23 @@ summary.eval-hd .muted { float: right; }
 /* Directory and file cells can contain long unbroken virtual paths. */
 .tablewrap .disk-path { text-align: left; overflow-wrap: anywhere; min-width: 14ch; white-space: normal; }
 .preview-container { min-width: 0; max-width: 100%; }
+
+/* The history browser stays inside its chat pane, including when expanded. */
+.chat:not(.expanded) { position: relative; }
+.thread-row { flex-wrap: wrap; }
+.thread-tabs { min-width: min(12ch, 100%); }
+.thread-tabs > .muted { white-space: nowrap; }
+.thread-pair { display: flex; flex: none; align-items: center; border-radius: 4px; background: var(--bg); }
+.thread-close { border: none; border-radius: 4px; background: transparent; color: var(--muted); padding: 3px 7px; font-size: 15px; cursor: pointer; }
+.thread-close:hover, .thread-tab:hover { color: var(--fg); background: var(--panel2); }
+.thread-history:not([hidden]) { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; padding: 12px; gap: 10px; background: var(--panel); }
+.chat.expanded .thread-history { padding-inline: max(12px, (100vw - 92ch) / 2); }
+.history-head, .history-title { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; }
+.history-head { flex-wrap: wrap; align-items: center; }
+.history-head label { margin-left: auto; color: var(--muted); }
+.thread-history input[type=search] { color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 7px; background: var(--bg); }
+.history-results { overflow: auto; min-height: 0; }
+.history-item { display: grid; gap: 4px; width: 100%; padding: 10px 8px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--line); color: var(--fg); cursor: pointer; overflow-wrap: anywhere; font: inherit; }
+.history-item:hover, .history-item:focus-visible { background: var(--panel2); }
+.history-title span { color: var(--accent); font-size: 12px; }
+.history-summary { font-size: 12px; }

@@ -4,7 +4,7 @@
 self.NCDU = {};
 importScripts('../lib/pure.js', '../lib/fmt.js', '../lib/ir.js', '../lib/guard.js', '../lib/docs.js', '../lib/components.js', '../lib/spec.js');
 
-var seq = 0, pending = {};
+var disk = false, generation = 1, seq = 0, pending = {};
 function rpc(action, args) {
   return new Promise(function (res, rej) {
     var id = ++seq;
@@ -15,8 +15,13 @@ function rpc(action, args) {
 
 var runtime = self.NCDU.components.makeRuntime({
   now: function () { return Math.floor(Date.now() / 1000); },
-  gen: function () { return 1; },
-  exec: function (ir) { return rpc('q.run', { ir: ir }); },
+  gen: function () { return generation; },
+  exec: async function (ir) {
+    var start = Date.now();
+    var response = await rpc('q.run', { ir: ir });
+    if (disk) response.ms = Date.now() - start;
+    return response;
+  },
   explain: function (ir) { return rpc('q.explain', { ir: ir }); },
   plan: function (op, ir, opts) { return rpc('plan.create', { op: op, ir: ir, expect: opts && opts.expect }); },
 });
@@ -94,7 +99,10 @@ var ui = {
 // fx: direct calls for runtime probing (guide 01 §4). Each one is bounded and each one
 // reports what it read, so the model can reason about cost.
 var fx = {
+  status: function () { return rpc('scan.status', {}); },
+  errors: function () { return rpc('scan.errors', {}); },
   stat: function (p) {
+    if (disk) return rpc('file.stat', { path: p });
     return rpc('file.read', { path: p, range: [0, 0] }).then(function (r) {
       return { path: r.path, size: r.size, readable: r.bytes != null };
     });
@@ -112,6 +120,7 @@ var fx = {
 
 function scopeApi() {
   var api = Object.assign({}, runtime, {
+    save: function (id, q, title) { return rpc('q.save', {id: id, title: title || id, ir: irOf(q)}); },
     ui: ui,
     fx: fx,
     // shorthand the model reaches for: explain(q) and run(q)
@@ -142,6 +151,7 @@ self.onmessage = function (e) {
   }
   if (m.type !== 'eval') return;
 
+  disk = m.disk; generation = m.gen;
   var logs = [];
   var consoleShim = {
     log: function () { logs.push(Array.prototype.map.call(arguments, function (a) { return typeof a === 'string' ? a : yaml(a).trim(); }).join(' ')); },

@@ -1,72 +1,128 @@
-// DOM component test for the actual bundle with a deterministic Slop bridge.
+// Replay real actor replies into the staged page. VM runs our worker source
+// and synthetic test expressions only. This does not test browser CSP.
 const { JSDOM } = require('jsdom');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const html = fs.readFileSync('index.html', 'utf8');
-const dom = new JSDOM(html, {
+const vm = require('node:vm');
+const { MessageChannel } = require('node:worker_threads');
+const data = JSON.parse(fs.readFileSync(0));
+const dir =
+  'state/' + fs.readdirSync('state').find((n) => n.startsWith('bundle.'));
+const read = (path) => fs.readFileSync(dir + '/' + path, 'utf8');
+const dom = new JSDOM(read('index.html'), {
   runScripts: 'outside-only',
-  url: 'http://localhost/',
+  url: 'http://apps.localhost/ncdu',
 });
-const w = dom.window;
-const doc = w.document;
-const hostile = '<img src=x onerror=alert(1)>';
-const { status, results, expected } = JSON.parse(fs.readFileSync(0, 'utf8'));
-w.claude = {
-  use: async () => ({
-    call: async (action, args) => {
-      if (action === 'scan.status') return status;
-      assert.equal(action, 'q.runMany');
-      assert.equal(args.binds[0].ir.of.value, '/demo');
-      return { results };
+const w = dom.window,
+  doc = w.document;
+const actions = [],
+  turns = [];
+const mods = {
+  slop: {
+    async call(action, args) {
+      actions.push(action);
+      if (action === 'scan.status') return data.status;
+      if (action === 'q.list') return [];
+      if (action === 'q.run')
+        return data.results[JSON.stringify(args.ir).includes('"dirs"') ? 0 : 1];
+      if (action === 'file.stat') return data.results[1].rows[0];
+      throw Error(action);
     },
-  }),
+  },
+  user: { me: async () => ({ id: 'owner' }) },
+  db: {
+    collection: () => ({ get: async () => ({ docs: [] }) }),
+    doc: () => ({ get: async () => ({ exists: false }), set: async () => {} }),
+  },
+  agent: {
+    async open(key, options) {
+      return {
+        async send(code) {
+          const text = await options.tools[0].execute({ code });
+          turns.push({ key, text });
+          return { text };
+        },
+      };
+    },
+  },
 };
-w.fetch = () => {
-  throw new Error('unexpected fetch');
+w.claude = { use: async (name) => mods[name] };
+w.MessageChannel = MessageChannel;
+const append = doc.body.appendChild.bind(doc.body);
+doc.body.appendChild = function (frame) {
+  append(frame);
+  if (frame.tagName === 'IFRAME') {
+    assert.match(frame.srcdoc, /connect-src 'none'/);
+    assert.equal(frame.getAttribute('sandbox'), 'allow-scripts');
+    frame.contentWindow.postMessage = (source, _, [port]) => {
+      const ctx = vm.createContext({ postMessage: (m) => port.postMessage(m) });
+      ctx.self = ctx;
+      vm.runInContext(source, ctx);
+      port.onmessage = (m) => ctx.onmessage(m);
+      port.unref();
+    };
+    const ready = frame.onload;
+    frame.onload = null;
+    ready();
+  }
+  return frame;
 };
-for (const file of [
-  'state/bundle/lib/fmt.js',
-  'state/bundle/ui/treemap.js',
-  'state/bundle/main.js',
-])
-  w.eval(fs.readFileSync(file, 'utf8'));
-function until(predicate) {
-  return new Promise((resolve) => {
-    if (predicate()) return resolve();
-    const observer = new w.MutationObserver(() => {
-      if (predicate()) {
-        observer.disconnect();
-        resolve();
-      }
-    });
-    observer.observe(doc.body, { childList: true, subtree: true });
-  });
+for (const tag of doc.scripts) w.eval(read(tag.getAttribute('src')));
+async function until(f) {
+  for (let i = 0; i < 100; i++) {
+    if (f()) return;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw Error(
+    doc.querySelector('.chat')?.textContent ||
+      doc.body.textContent.slice(0, 800),
+  );
 }
-process.exitCode = 1; // An unfinished DOM assertion must never pass silently.
-(async () => {
-  await until(() => doc.querySelector('svg rect'));
-  assert.ok(
-    doc
-      .querySelector('.metrics')
-      .textContent.includes(
-        w.NCDU.fmt.bytes(expected.bytes) + ' unique length',
-      ),
+async function test() {
+  await until(
+    () =>
+      doc.querySelector('.files-table tbody') &&
+      doc.querySelector('.nav-table tbody'),
   );
-  assert.ok(
-    doc
-      .querySelector('.metrics')
-      .textContent.includes(w.NCDU.fmt.bytes(expected.alloc) + ' allocated'),
-  );
-  assert.match(doc.body.textContent, /Partial coverage/);
-  assert.equal(doc.querySelector('img'), null);
-  const file = [...doc.querySelectorAll('button')].find(
-    (b) => b.textContent === hostile,
-  );
-  file.click();
-  await until(() => doc.querySelector('aside').textContent.includes(hostile));
+  assert.match(doc.querySelector('#status').textContent, /partial/);
+  assert.match(doc.querySelector('.files-table').textContent, /<img/);
+  assert(!doc.querySelector('img'));
+  const box = doc.querySelector('.composer');
+  function send(text) {
+    box.value = text;
+    doc.querySelector('.chat-buttons .primary').click();
+  }
+  send('/eval return (await files().top(3).run()).rows.length');
+  await until(() => doc.querySelector('.eval-out')?.textContent === '4');
+  doc.querySelector('.files-table tbody tr').click();
+  await until(() => doc.querySelector('.insp-body dl'));
+  assert.equal(doc.querySelector('.composer'), box);
+  send('return await ui.remove("mine")');
+  const button = () => doc.querySelector('.evalcard .primary');
+  await until(button);
+  button().click();
+  await until(() => button()?.textContent.includes('Lunaroute'));
+  assert.equal(turns.length, 0);
+  button().nextSibling.click();
+  await until(() => turns.length === 1);
+  assert.match(turns[0].text, /withheld/);
+  assert(!actions.includes('tile.delete'));
+  send('return await rpc("scan.start",{})');
+  await until(button);
+  button().click();
+  await until(() => button()?.textContent.includes('Lunaroute'));
+  button().click();
+  await until(() => turns.length === 2);
+  assert.match(turns[1].text, /unavailable/);
+  assert(!actions.includes('scan.start'));
   console.log(
-    'DOM: treemap, partial coverage, literal names and metadata selection passed',
+    'Dock, manual eval, redraw, inspector, model RPC restrictions and withholding passed',
   );
-  dom.window.close();
-  process.exit(0);
-})();
+}
+test().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(e);
+    process.exit(1);
+  },
+);

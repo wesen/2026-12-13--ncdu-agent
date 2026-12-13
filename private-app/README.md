@@ -7,10 +7,11 @@ and tmux. Reserve loopback port 18320 for this instance. The launcher
 refuses to reuse an existing profile. Start with a disposable test.
 
 ```sh
+pnpm install --frozen-lockfile
 python3 smoke.py
 ```
 
-This installs the locked packages, builds the UI and tests a temporary
+This installs the test dependencies, stages the workbench and tests a temporary
 directory, including hardlinks, a FIFO, a mount-independent outside symlink,
 a sparse file and a permission error. It consumes its own one-time login,
 withdraws the grant and purges its generated profile. Its component test
@@ -35,8 +36,10 @@ follow both links in the same browser profile.
 
 The visible root is always `/demo`. Only metadata is
 collected. Partial means at least one entry could not be included reliably.
-The directory table lists up to 5,000 folders and 5,000 other entries.
-Filtering applies to those rows. Directory totals cover the indexed subtree.
+Navigator shows the 24 largest direct subdirectories by apparent bytes.
+Files lists the top 100 matching names in the selected subtree. Click a row
+for indexed metadata. Checks lists up to 5,000 scan errors. Query filters
+operate in SQL across the index. Each response is capped at 5,000 rows.
 File lengths count each name, while directory totals charge each linked file
 to its first binary-sorted path. Allocated bytes exclude directory overhead.
 
@@ -54,6 +57,38 @@ a failed startup inspect `state/start.log` locally. Keep the profile, login
 link, logs and filenames private. Never push this working directory as an
 app. The launcher stages only explicitly named files.
 
+## Agent and console
+
+The private profile uses the original ncdu-app dock. Manual JavaScript works
+without a provider. Enter these commands separately in Agent with Ctrl+Enter.
+
+```js
+/eval return await files().top(5).run()
+/eval return await fx.status()
+/eval return await save("large", files().bigger("10MB").top(20))
+/eval return await ui.tile({v:1,title:"Large",blocks:[{kind:"table",columns:["path","size"],bind:{saved:"large"}}]})
+```
+
+To opt into external chat, use `./run.sh enable-pi` on the running profile.
+It restarts Slop with Pi's Lunaroute DeepSeek 4.1 Flash, enables the sample
+policy for members and sets the Desktop owner's monthly token budget to
+500,000, following the fixture launcher. Keep this profile owner-only.
+The four effort settings open separate Slop conversations. Medium is the
+default. The complex tier supplies xhigh. Changing settings requires a restart.
+
+The provider gets chat prompts, session context and tool results you approve.
+Treat paths as private. Review each code request and each result separately.
+Model calls run in a fresh worker and can query metadata and list tiles.
+Only the owner can save tile proposals and use the manual console to change
+saved queries or tiles. Slop records history and usage. Do not paste untrusted
+commands into the manual console. The private actor exposes no shell, content
+reads, byte verification or filesystem mutations.
+
+After reviewing changes, use `./run.sh deploy` while idle to update the
+snapshot and renew the grant without rebuilding the index. Refresh the tab.
+The source workbench is shared with the demo. The private deployment excludes
+the fixture generator and substitutes its own manifest and actor.
+
 ## Retire a profile
 
 Withdraw host access while the server is running. The saved result is still
@@ -68,9 +103,5 @@ cannot be undone. It does not remove the selected scan directory.
 ```
 
 Close the dedicated browser profile and clear its site data separately.
-Backups and storage-level recovery are outside logical deletion. Treat any
-update as a new code review and create a fresh profile. Do not grant this
-app guests, external model access or sharing. Use the fixture demo for those
-experiments. This development launcher trusts the local OS account, the
-reviewed worktrees and the selected directory's parent. It has no raw read,
-hash, verify, agent or file modification actions.
+Backups and storage-level recovery are outside logical deletion. Keep guest access and sharing disabled. This development launcher trusts
+the local OS account, reviewed worktrees and the selected directory's parent.

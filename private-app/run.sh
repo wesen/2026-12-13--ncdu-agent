@@ -14,6 +14,37 @@ export NO_PROXY='*' no_proxy='*'
 cd "$slop"
 cli() { go run -tags sqlite_fts5 ./cmd/slop --server "$server" "$@"; }
 fail() { echo "$*" >&2; exit 1; }
+check_root() {
+    label=$(python3 - "$state/server.yaml" <<'PY'
+import json,os,sys
+c=json.load(open(sys.argv[1]))['actors']['hostfs']
+s=os.stat(c['path'])
+if c['root']!=f"lab-{s.st_dev}-{s.st_ino}": sys.exit('Directory identity changed')
+print(c['root'])
+PY
+)
+}
+publish() {
+  local bundle app
+  bundle=$(mktemp -d "$state/bundle.XXXXXX")
+  app="$here/../ncdu-app"
+  mkdir "$bundle"/{lib,ui,sql}
+  cp "$here"/{actor.js,app.json} "$app/index.html" "$bundle/"
+  cp "$app"/lib/{components,disk,dock,docs,fmt,guard,ir,md,pure,query,spec,workbench}.js "$bundle/lib/"
+  cp "$app"/ui/{agent.js,bridge.js,eval-worker.js,h.js,layout.js,main.js,styles.css,tile.js,treemap.js,views.js} "$bundle/ui/"
+  cp "$app"/sql/00{1_index,2_results,4_walk}.sql "$bundle/sql/"
+  python3 "$here/worker.py" "$bundle"
+  version=$(cli push "$bundle" --store ncdu -o json | python3 -c 'import json,sys;print(int(json.load(sys.stdin)["n"]))')
+}
+grant() {
+  cli app status ncdu1 -o json | python3 -c '
+import sys,json
+s=json.load(sys.stdin)
+if s["n"]!=int(sys.argv[1]) or s["broken"] or s.get("failedN"):
+    sys.exit("Snapshot did not activate. Check app status ncdu1.")' "$version"
+  cli app trust ncdu hostfs --config "{\"store\":\"ncdu1\",\"version\":$version,\"root\":\"$label\"}" >/dev/null
+  echo "Installed ncdu workbench snapshot $version"
+}
 launch() {
   tmux new-session -d -s "$session" bash "$here/run.sh" _serve "$1"
   echo "Starting in tmux session $session"
@@ -40,30 +71,39 @@ config=dict(listen='127.0.0.1:'+port,data=profile+'/data',desktop=dict(owner_ema
             actors=dict(hostfs=dict(root=f"lab-{st.st_dev}-{st.st_ino}",path=root)),eval=dict(access='admins'))
 with open(profile+'/server.yaml','x') as f: json.dump(config,f)
 PY
-    pnpm --dir "$here" install --prefer-offline --frozen-lockfile
-    pnpm --dir "$here" build
-    bundle="$state/bundle"
-    mkdir -p "$bundle"/{lib,ui,sql}
-    cp "$here"/{actor.js,index.html,style.css,app.json,dist/main.js} "$bundle/"
-    app="$here/../ncdu-app"
-    cp "$app"/lib/{disk,query,ir,pure,fmt}.js "$bundle/lib/"
-    cp "$app"/ui/treemap.js "$bundle/ui/"
-    cp "$app"/sql/00{1_index,4_walk}.sql "$bundle/sql/"
     launch fresh ;;
+  enable-pi)
+    [[ -f $state/ready ]] || fail 'Server is not ready'
+    python3 - "$state/server.yaml" <<'PYCONFIG'
+import sys, json, pathlib
+p = pathlib.Path(sys.argv[1])
+config = json.loads(p.read_text())
+config.update(llm='pi', pi=dict(models={tier:'lunaroute/deepseek-4.1-flash:'+level
+              for tier,level in [('quick','low'),('default','medium'),('complex','xhigh')]}))
+tmp = p.with_suffix('.tmp')
+tmp.write_text(json.dumps(config))
+tmp.replace(p)
+PYCONFIG
+    "$here/run.sh" stop
+    "$here/run.sh" restart
+    cli policy set ncdu sample @member on >/dev/null
+    cli llm set owner@desktop.local on --budget 500000 >/dev/null ;;
+  deploy)
+    [[ -f $state/ready ]] || fail 'Server is not ready'
+    check_root
+    cli call ncdu1 scan.status '{}' -o json | python3 -c '
+import json,sys
+s=json.load(sys.stdin)
+if not s["available"] or s["state"]=="running": sys.exit("Need active grant and idle scanner")'
+    publish
+    grant ;;
   restart)
     [[ -f $state/installed ]] || fail 'No installed profile'
     [[ ! -f $state/server.pid && ! -f $state/ready ]] || fail 'Stop the existing session first'
     launch resume ;;
   _serve)
     exec >>"$state/start.log" 2>&1
-    label=$(python3 - "$state/server.yaml" <<'PY'
-import json,os,sys
-c=json.load(open(sys.argv[1]))['actors']['hostfs']
-s=os.stat(c['path'])
-if c['root']!=f"lab-{s.st_dev}-{s.st_ino}": sys.exit('Directory identity changed')
-print(c['root'])
-PY
-)
+    check_root
     secret=$(openssl rand -hex 32)
     SLOP_DESKTOP_SECRET="$secret" go run -tags sqlite_fts5 ./cmd/slop serve --config "$state/server.yaml" --pidfile "$state/server.pid" &
     child=$!
@@ -80,11 +120,10 @@ PY
     if [[ $2 = fresh ]]; then
       SLOP_DESKTOP_SECRET="$secret" cli auth desktop --remote '' >/dev/null
       cli store new ncdu >/dev/null
-      cli push "$state/bundle" --store ncdu
+      publish
       cli store new ncdu1 --app ncdu --type ncdu >/dev/null
       cli mount set "apps.localhost:$port" /ncdu ncdu1 >/dev/null
-      cli app status ncdu1 -o json | python3 -c 'import sys,json; s=json.load(sys.stdin);sys.exit(0 if s["n"]==1 and not s["broken"] else str(s))'
-      cli app trust ncdu hostfs --config "{\"store\":\"ncdu1\",\"version\":1,\"root\":\"$label\"}" >/dev/null
+      grant
       touch "$state/installed"
     fi
     cli call ncdu1 scan.status '{}' >/dev/null
@@ -149,5 +188,5 @@ if p.is_symlink() or not (p/'server.yaml').is_file() or not shutil.rmtree.avoids
 shutil.rmtree(p)
 PY
     ;;
-  *) fail 'Use start /absolute/directory, login, stop, restart or cli <slop command>' ;;
+  *) fail 'Use start /absolute/directory, login, deploy, enable-pi, stop, restart or cli <slop command>' ;;
 esac

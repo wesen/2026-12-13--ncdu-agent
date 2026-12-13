@@ -41,7 +41,9 @@
       now: function () { return Math.floor(Date.now() / 1000); },
       gen: function () { return state.gen; },
       exec: function (ir) {
+        var started = performance.now();
         return call('q.run', { ir: ir }).then(function (r) {
+          if (state.disk) r.ms = Math.round(performance.now() - started);
           state.gen = r.explain && r.explain.gen ? r.explain.gen : state.gen;
           return r;
         });
@@ -147,6 +149,7 @@
       });
     }).then(function (st) {
       state.status = st;
+      state.disk = st.provider === 'hostfs';
       state.gen = st.current || st.gen || 0;
       state.ready = true;
       return loadTiles();
@@ -154,7 +157,7 @@
   }
 
   function rescan(seed) {
-    return call('scan.start', { provider: 'fake', seed: seed || 42 }).then(function (r) {
+    return call('scan.start', state.disk ? {} : { provider: 'fake', seed: seed || 42 }).then(function (r) {
       toast('rescanning into generation ' + r.gen + '…');
       return r;
     });

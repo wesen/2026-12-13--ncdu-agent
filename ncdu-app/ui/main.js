@@ -66,7 +66,7 @@
     var root = state.layout;
     if (N.dock.tileOf(root, view)) change(N.dock.activate(root, N.dock.tileOf(root, view).id, view));
     else change(N.dock.addView(root, view, known(), NEAR[view] || []));
-    if (view === 'inspector' || view === 'files') { draw(); }   // re-render with the new selection
+
   }
 
   // views read host.path / host.selection: those must be live, not copies taken at boot
@@ -79,6 +79,8 @@
   };
 
   function ask(text) {
+    // A tile or model link can suggest chat text, never a manual command.
+    if (N.bridge.state.disk && /^\s*\/eval\s/.test(text)) return N.bridge.toast('Type manual commands yourself', true);
     open('agent');
     setTimeout(function () {
       var ta = document.querySelector('.composer');
@@ -107,9 +109,38 @@
     N.bridge.toast('layout reset');
   }
 
+  var poll;
+  function displayStatus(st) {
+    var s = N.bridge.state;
+    s.status = st;
+    s.gen = st.current || 0;
+    var busy = st.state === 'running';
+    var totals = st.totals;
+    var label = s.gen ? 'gen ' + s.gen + ' · ' + N.fmt.count(st.files) + ' entries · ' + N.fmt.bytes(st.bytes) : 'No index';
+    if (totals) label += ' · ' + N.fmt.bytes(totals.alloc) + ' allocated' + (totals.scanned === 2 ? ' · partial' : '');
+    if (busy) label += ' · ' + st.phase + ' ' + N.fmt.count(st.walked);
+    if (st.state === 'failed') label += ' · scan failed';
+    document.getElementById('status').textContent = label;
+    var button = document.getElementById('rescan');
+    if (!s.disk) return;
+    button.textContent = busy ? 'Cancel scan' : s.gen ? 'Rescan' : 'Scan directory';
+    button.disabled = !busy && !st.available;
+    clearTimeout(poll);
+    if (busy) poll = setTimeout(refresh, 2500);
+  }
+
+  function refresh() {
+    return N.bridge.call('scan.status').then(function (st) {
+      var changed = st.current !== N.bridge.state.gen;
+      displayStatus(st);
+      if (changed) draw();
+    }).catch(function (e) { N.bridge.toast(e.message, true); });
+  }
+
   async function boot() {
     var s = await N.bridge.boot();
-    document.getElementById('status').textContent = 'gen ' + s.gen + ' · ' + (s.status ? s.status.files + ' files · ' + N.fmt.bytes(s.status.bytes) : 'no index');
+    state.path = s.status.root || state.path;
+    displayStatus(s.status);
     var saved = await N.bridge.loadLayout();
     var n = N.dock.normalize(saved && saved.root ? saved.root : preset(), known(), { park: true });
     state.layout = n.root;
@@ -128,6 +159,12 @@
     });
     var rescan = document.getElementById('rescan');
     if (rescan) rescan.addEventListener('click', function () {
+      if (N.bridge.state.disk) {
+        var st = N.bridge.state.status;
+        var job = st.state === 'running' ? N.bridge.call('scan.cancel', {gen: st.gen}) : N.bridge.rescan();
+        job.then(refresh).catch(function (e) { N.bridge.toast(e.message, true); });
+        return;
+      }
       N.bridge.rescan(42).then(function () {
         setTimeout(function () { location.reload(); }, 2500);
       }).catch(function (e) { N.bridge.toast(e.message, true); });

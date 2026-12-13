@@ -209,6 +209,7 @@
 
   function actionsBlock(b) {
     return h('div.actions', (b.buttons || []).map(function (bt) {
+      if (N.bridge.state.disk && bt.plan) return null;
       return h('button.btn' + (bt.plan ? '.primary' : ''), {
         onclick: function () {
           if (bt.ask) return N.ui.ask(bt.ask);

@@ -25,7 +25,11 @@
       var box = el.querySelector('.nav-box');
       var table = el.querySelector('.nav-table');
 
-      rt().dirs(path).top(24).run().then(function (r) {
+      var ir = N.ir.ir;
+      var listing = N.bridge.state.disk
+        ? N.bridge.env().exec(ir.limit(ir.orderBy(ir.where(ir.dirs(path), 'parent', 'eq', path), 'size', 'desc'), 24))
+        : rt().dirs(path).top(24).run();
+      listing.then(function (r) {
         var rows = r.rows || [];
         N.clear(box).appendChild(N.treemap.render(rows.map(function (d) { return { label: d.name || d.path, value: d.size, path: d.path }; }), {
           onPick: function (p) { host.go(p); },
@@ -44,12 +48,12 @@
           })),
         ])));
         var ex = r.explain || {};
-        table.appendChild(h('p.muted', 'gen ' + (ex.matched != null ? ex.matched : '?') + ' rows · ' + (r.cached ? 'cached' : r.ms + ' ms') + ' · scanned ' + (ex.scanned != null ? ex.scanned : '?')));
+        table.appendChild(h('p.muted', 'Showing ' + rows.length + ' of ' + (ex.matched != null ? ex.matched : '?') + ' rows · ' + (r.cached ? 'cached' : r.ms + ' ms') + ' · scanned ' + (ex.scanned != null ? ex.scanned : '?')));
       }).catch(function (e) { N.clear(box).appendChild(errBox(e)); });
 
       function crumbs(p) {
         var parts = p.split('/').filter(Boolean);
-        var out = [h('a.ncdu-link', { href: '#', onclick: function (e) { e.preventDefault(); host.go('/home/manuel'); } }, '~')];
+        var out = [h('a.ncdu-link', { href: '#', onclick: function (e) { e.preventDefault(); host.go(N.bridge.state.status.root || '/home/manuel'); } }, '~')];
         var acc = '';
         parts.forEach(function (part, i) {
           acc += '/' + part;
@@ -67,12 +71,8 @@
     title: 'Files', about: 'the biggest files, with a size slider',
     render: function (el, host) {
       var q = rt().files()
-        .param('minMB', { type: 'range', min: 0, max: 20000, step: 50, default: 500, unit: 'MB', doc: 'minimum apparent size' })
-        .param('ext', { type: 'select', options: ['any', 'mp4', 'mkv', 'zip', 'gz', 'iso', 'img', 'sqlite'], default: 'any' })
-        .where(rt().pure(function (f, cfg) { return f.size >= cfg.minMB * 1e6; }))
-        .where(rt().pure(function (f, cfg) { return cfg.ext === 'any' || f.ext === cfg.ext; }))
-        .orderBy('size', 'desc')
-        .limit(100)
+        .param('minMB', { type: 'range', min: 0, max: 20000, step: 50, default: N.bridge.state.disk ? 0 : 500, unit: 'MB', doc: 'minimum apparent size' })
+        .param('ext', { type: 'select', options: ['any', 'js', 'ts', 'go', 'json', 'py', 'mp4', 'mkv', 'zip', 'gz', 'iso', 'img', 'sqlite'], default: 'any' })
         .doc({ summary: 'Files above a size threshold', tags: ['core'], examples: ['await files().bigger("1GB").top(5).run()'] });
 
       var doc = q.doc();
@@ -95,15 +95,16 @@
       var box = el.querySelector('.files-table');
 
       function run() {
-        var bound = q.bind({ minMB: +slider.value, ext: sel.value });
+        var ir = N.ir.ir;
+        var bound = host.path === N.bridge.state.status.root ? rt().files() : rt().tree(host.path);
+        if (sel.value !== 'any') bound = bound.ext(sel.value);
+        var query = bound.toIR();
+        if (+slider.value) query = ir.where(query, 'size', 'gte', +slider.value * 1e6);
         out.textContent = slider.value + ' MB';
         N.clear(box).appendChild(h('p.muted', 'running…'));
-        bound.explain().then(function (ex) {
-          return bound.run().then(function (r) { return { r: r, ex: ex }; });
-        }).then(function (o) {
-          var r = o.r;
+        N.bridge.env().exec(ir.limit(ir.orderBy(query, 'size', 'desc'), 100)).then(function (r) {
           N.clear(box);
-          var ex = o.ex || {};
+          var ex = r.explain || {};
           box.appendChild(h('div.explain', 'scanned ' + count(ex.scanned) + ' · matched ' + count(ex.matched) +
             ' · rows ' + (ex.exact ? count(ex.rows) : '≤ ' + count(ex.rowsUpper)) +
             ' · bytes read ' + bytes(ex.bytes) + ' · cache ' + ex.cache + (ex.filteredInJs ? ' · JS filter' : '')));
@@ -138,6 +139,18 @@
         h('div.insp-body', 'loading…'),
       ]));
       var box = el.querySelector('.insp-body');
+      if (N.bridge.state.disk) {
+        N.bridge.call('file.stat', { path: p }).then(function (row) {
+          if (!row) return N.clear(box).appendChild(empty('No metadata in this generation.'));
+          var list = h('dl.kv');
+          Object.keys(row).forEach(function (key) {
+            list.appendChild(h('dt', key));
+            list.appendChild(h('dd', String(row[key] == null ? '—' : row[key])));
+          });
+          N.clear(box).appendChild(list);
+        }).catch(function (e) { N.clear(box).appendChild(errBox(e)); });
+        return;
+      }
       N.bridge.call('file.read', { path: p, range: [0, 32] }).then(function (r) {
         var hex = (r.bytes || []).slice(0, 16).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join(' ');
         N.clear(box).appendChild(h('div', [
@@ -170,6 +183,15 @@
   var checks = {
     title: 'Checks', about: 'validity across the index: the declared anomalies, verified',
     render: function (el, host) {
+      if (N.bridge.state.disk) {
+        N.clear(el).appendChild(panel([head('Checks', 'Paths missing from the current scan'), h('div.checks-body', 'loading…')]));
+        var body = el.querySelector('.checks-body');
+        N.bridge.call('scan.errors').then(function (r) {
+          N.clear(body).appendChild(h('p', r.rows.length + ' of ' + r.total + ' errors'));
+          r.rows.forEach(function (row) { body.appendChild(h('p', row.path + ' · ' + row.err)); });
+        }).catch(function (e) { N.clear(body).appendChild(errBox(e)); });
+        return;
+      }
       N.clear(el).appendChild(panel([
         head('Checks', 'verify the fixtures the generator marked anomalous'),
         h('div.toolbar', [h('button.btn.primary', { onclick: function () { run(el); } }, 'verify anomalies')]),
@@ -227,7 +249,8 @@
     render: function (el, host) {
       var apiDoc = rt().files().doc();
       N.clear(el).appendChild(panel([
-        head('Docs', 'generated from the registry, never hand-written'),
+        head('Docs', N.bridge.state.disk ? 'Private index · SQL filters only. No whereJs, content reads or file changes.' : 'generated from the registry'),
+        N.bridge.state.disk ? h('pre.src', '/eval return await files().top(5).run()\n/eval return await save("big", files().top(20))\n/eval return await fx.status()') : null,
         h('h3', 'the query API'),
         h('pre.src', apiDoc.toPrompt()),
         h('div.md', { html: N.md.render(apiDoc.toMarkdown()).html }),

@@ -63,8 +63,20 @@ def verify(tree):
     size, allocation = expected(tree)
     replay = dict(status=result, results=[dirs,files], expected=dict(bytes=size,alloc=allocation))
     run(['node', 'check-ui.cjs'], input=json.dumps(replay), text=True, check=True, timeout=10)
-    call('q.runMany', {'binds':[{'ir':{'op':'whereJs','of':{'op':'files'},'src':'()=>true'}}]},
-         denied='only declarative queries')
+    bad = {'op':'whereJs','of':{'op':'files'},'src':'()=>true'}
+    assert 'only declarative' in call('q.runMany', {'binds':[{'ir':bad}]})['results'][0]['message']
+    call('q.save', {'id':'unsafe','ir':bad}, denied='only declarative')
+    q = {'op':'limit','n':3,'of':{'op':'files'}}
+    assert call('q.explain', {'ir':q})['matched'] == totals['nfiles']
+    assert call('file.stat', {'path':'/demo/z'})['size'] == 6
+    assert call('scan.errors')['total'] > 0
+    call('q.save', {'id':'big','ir':q})
+    assert json.loads(call('q.list')[0]['ir']) == q
+    tile = {'v':1,'title':'Big','blocks':[{'kind':'table','columns':['path','size'],'bind':{'saved':'big'}}]}
+    tid = call('tile.create',{'spec':tile})['id']
+    assert call('tile.get', {'id':tid})['title']=='Big'
+    assert len(call('q.runMany', {'binds':[{'id':'a','saved':'big'}]})['results'][0]['rows'])==3
+    run(['./run.sh','deploy'],check=True)
     run(['./run.sh', 'stop'], check=True)
     run(['./run.sh', 'restart'], check=True)
     assert call('scan.status')['totals'] == totals

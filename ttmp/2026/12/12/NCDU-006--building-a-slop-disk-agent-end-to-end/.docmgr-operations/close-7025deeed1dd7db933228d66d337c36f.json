@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "digest": "3311cbcd353c2ff9c50d3a44a8cf973750aed96ff2a0c31fe0b7e553eca6384b",
+  "request": {
+    "ticket": "NCDU-006",
+    "status": "complete",
+    "intent": "",
+    "entry": "Published the full guide to go-go-parc at f387013 and verified origin/main, examples, 37 pinned files, six diagrams and all five companion links."
+  },
+  "receipt": {
+    "sequence": 1,
+    "operation_id": "close-7025deeed1dd7db933228d66d337c36f",
+    "state": "committed",
+    "created_at": "2026-12-13T02:22:20.330947933Z",
+    "changed_paths": [
+      "changelog.md",
+      "index.md"
+    ],
+    "before": {
+      "changelog.md": "f59671936d61855ae437e5aa3d4d2d7dde042179f42d05b0b1cf17bd2bd76297",
+      "index.md": "377102c09483d5675350d0565b2ddfc0b0afae19b346be543d8b8531ad0d601f"
+    },
+    "after": {
+      "changelog.md": "b0a7f5948c3288487558ea30599d8ed682db849226e66a8b6c82a57f5eb43c53",
+      "index.md": "5c29585b150198bf92b78e1a73ed0d2caedfe5b3ea6c42d8f28ce0f3e3d6b395"
+    }
+  },
+  "changes": [
+    {
+      "path": "changelog.md",
+      "before": "f59671936d61855ae437e5aa3d4d2d7dde042179f42d05b0b1cf17bd2bd76297",
+      "after": "IyBDaGFuZ2Vsb2cKCiMjIDIwMjYtMTItMTIKCi0gSW5pdGlhbCB3b3Jrc3BhY2UgY3JlYXRlZAoKIyMgMjAyNi0xMi0xMgoKUHVibGlzaGVkIHRoZSBmdWxsIGd1aWRlIHRvIGdvLWdvLXBhcmMgYXQgZjM4NzAxMyBhbmQgdmVyaWZpZWQgb3JpZ2luL21haW4sIGV4YW1wbGVzLCAzNyBwaW5uZWQgZmlsZXMsIHNpeCBkaWFncmFtcyBhbmQgYWxsIGZpdmUgY29tcGFuaW9uIGxpbmtzLgo="
+    },
+    {
+      "path": "index.md",
+      "before": "377102c09483d5675350d0565b2ddfc0b0afae19b346be543d8b8531ad0d601f",
+      "after": "LS0tClRpdGxlOiBCdWlsZGluZyBhIFNsb3AgZGlzayBhZ2VudCBlbmQgdG8gZW5kClRpY2tldDogTkNEVS0wMDYKU3RhdHVzOiBjb21wbGV0ZQpUb3BpY3M6CiAgICAtIHNsb3AKICAgIC0gZGlzay11c2FnZQpEb2NUeXBlOiBpbmRleApJbnRlbnQ6IGxvbmctdGVybQpPd25lcnM6IFtdClJlbGF0ZWRGaWxlczogW10KRXh0ZXJuYWxTb3VyY2VzOiBbXQpTdW1tYXJ5OiAiIgpMYXN0VXBkYXRlZDogMjAyNi0xMi0xMlQyMToyMjoyMC4zMzA5MDAzMTUtMDU6MDAKV2hhdEZvcjogIiIKV2hlblRvVXNlOiAiIgotLS0KCiMgQnVpbGRpbmcgYSBTbG9wIGRpc2sgYWdlbnQgZW5kIHRvIGVuZAoKVGhlIFtwcm9qZWN0IHJlcG9ydF0oZGVzaWduLWRvYy8wMS1idWlsZGluZy1hLXNsb3AtZGlzay1hZ2VudC1mcm9tLXRoZS1maXJzdC1xdWVyeS10by10cmFuc2NyaXB0LXJlcGxheS5tZCkgZm9sbG93cyBvbmUgcXVlcnkgdGhyb3VnaCB0aGUgcHJpdmF0ZSBuY2R1IHdvcmtiZW5jaC4gSXQgaW5jbHVkZXMgYSBzeW50aGV0aWMgc2Nhbm5lciBmaXh0dXJlLCBhIHNtYWxsIFNsb3AgYWdlbnQgcGFnZSwgYXBwbGljYXRpb24gYW5kIHNlcnZlciBjb250cmFjdHMsIHdvcmtlciBpc29sYXRpb24gYW5kIHJldmlldywgYmF0Y2hlZCByZW5kZXJpbmcsIG9yZGVyZWQgc3RyZWFtaW5nLCBoaXN0b3JpY2FsIHJlcGxheSwgY2xvc2VkIHRhYnMgYW5kIGdlbmVyYXRlZCBkZXNjcmlwdGlvbnMuCgojIyBSdW4gdGhlIGV4YW1wbGVzCgpGcm9tIHRoZSBuY2R1IHJlcG9zaXRvcnkgcm9vdCB1c2UgYG5vZGUgdHRtcC8yMDI2LzEyLzEyL05DRFUtMDA2LS1idWlsZGluZy1hLXNsb3AtZGlzay1hZ2VudC1lbmQtdG8tZW5kL3NjcmlwdHMvMDEtZml4dHVyZS5janNgIGFuZCBgbm9kZSB0dG1wLzIwMjYvMTIvMTIvTkNEVS0wMDYtLWJ1aWxkaW5nLWEtc2xvcC1kaXNrLWFnZW50LWVuZC10by1lbmQvc2NyaXB0cy8wMi1wYWdlLmNqc2AuIFRoZSBmaXJzdCB1c2VzIHRoZSBhY3R1YWwgaW4tbWVtb3J5IFNRTGl0ZSBzY2hlbWEuIFRoZSBzZWNvbmQgdXNlcyBqc2RvbSBmcm9tIHRoZSBpbnN0YWxsZWQgcHJpdmF0ZS1hcHAgZGVwZW5kZW5jaWVzIGFuZCBhIHNjcmlwdGVkIHByb3ZpZGVyLiBUaGUgW3NvdXJjZSBtYXBdKHNvdXJjZXMvaW5kZXgubWQpIGxpc3RzIHRoZSAzNyBwaW5uZWQgZmlsZXMuIFRoZSBbZGlhcnldKHJlZmVyZW5jZS8wMS1pbnZlc3RpZ2F0aW9uLWRpYXJ5Lm1kKSByZWNvcmRzIGRlcGxveW1lbnQgYW5kIHZlcmlmaWNhdGlvbiBib3VuZGFyaWVzLgoKIyMgUHVibGljYXRpb24KClRoZSBmdWxsIGFydGljbGUgaXMgaW4gYGdvLWdvLXBhcmMvUHJvamVjdHMvMjAyNi8xMi8xMi9QUk9KRUNUIFJFUE9SVCAtIE5DRFUtMDA2IC0gQnVpbGRpbmcgYSBTbG9wIGRpc2sgYWdlbnQgZnJvbSB0aGUgZmlyc3QgcXVlcnkgdG8gdHJhbnNjcmlwdCByZXBsYXkubWRgLiBUaGUgcmVtb3RlIG1haW4gYnJhbmNoIHdhcyB2ZXJpZmllZCBhdCBbZjM4NzAxM10oaHR0cHM6Ly9naXRodWIuY29tL2dvLWdvLWdvbGVtcy9nby1nby1wYXJjL2NvbW1pdC9mMzg3MDEzN2U3ZThlMTM0Mjk4ZTU0YjMzNTczMmM2ZjA2YzUyMTNmKS4K"
+    }
+  ]
+}

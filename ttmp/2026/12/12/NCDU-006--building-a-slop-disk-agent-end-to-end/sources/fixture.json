@@ -1,0 +1,46 @@
+{
+  "ir": {
+    "op": "limit",
+    "of": {
+      "op": "orderBy",
+      "of": {
+        "op": "where",
+        "of": {
+          "op": "dirs",
+          "path": "/demo"
+        },
+        "field": "name",
+        "cmp": "in",
+        "value": [
+          "node_modules",
+          ".venv"
+        ]
+      },
+      "field": "alloc",
+      "dir": "desc"
+    },
+    "n": 2,
+    "activity": true
+  },
+  "total": 3,
+  "gen": 1,
+  "partial": true,
+  "rows": [
+    {
+      "path": "/demo/b/.venv",
+      "alloc": 20480,
+      "nfiles": 2,
+      "newestFileMtime": 1700000002,
+      "newestFilePath": "/demo/b/.venv/python"
+    },
+    {
+      "path": "/demo/a/node_modules",
+      "alloc": 8192,
+      "nfiles": 2,
+      "newestFileMtime": 1700000001,
+      "newestFilePath": "/demo/a/node_modules/index.js"
+    }
+  ],
+  "sum": 32768,
+  "alloc": 28672
+}

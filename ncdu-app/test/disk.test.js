@@ -119,6 +119,13 @@ test('private SQL membership, exact paths and file activity on the returned page
   const rt = require('../lib/components').makeRuntime({
     disk: true, gen: x.index.current, exec: n => x.index.run(n)
   });
+  const scoped = rt.files('/demo/a_%');
+  assert.deepEqual(scoped.toIR(), rt.tree('/demo/a_%').toIR());
+  assert.equal((await scoped.run()).rows.length, 3);
+  assert.equal((await rt.files().run()).rows.length, 4);
+  const folders = rt.dirs('/demo');
+  assert.deepEqual(folders.where('depth', 2).toIR(), folders.where('depth','eq',2).toIR());
+  assert.deepEqual(folders.where('depth','=',2).toIR(), folders.where('depth','eq',2).toIR());
   const q = rt.dirs('/demo').where('name', 'in', ['a_%', '.venv']);
   const r = await q.orderBy('alloc','desc').limit(1).withActivity().run();
   assert.equal(r.total, 2);

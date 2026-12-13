@@ -124,6 +124,19 @@ var ui = {
 // fx: direct calls for runtime probing (guide 01 §4). Each one is bounded and each one
 // reports what it read, so the model can reason about cost.
 var fx = {
+  overview: async function () {
+    const [status, snapshots, errors] = await Promise.all([fx.status(), fx.snapshots(), fx.errors()]);
+    return { status, snapshots, errors };
+  },
+  modified: function (seconds, asOf = Date.now() / 1000) {
+    if (seconds === null) return { date: null, daysSinceModification: null };
+    if (!Number.isFinite(seconds) || !Number.isFinite(asOf))
+      throw Error('fx.modified(mtime, asOf) expects Unix seconds or a null mtime');
+    return {
+      date: new Date(seconds * 1000).toISOString().slice(0, 10),
+      daysSinceModification: Math.floor((asOf - seconds) / 86400),
+    };
+  },
   snapshots: function () { return rpc('scan.list', {}); },
   status: function () { return rpc('scan.status', {}); },
   errors: function () { return rpc('scan.errors', {}); },
@@ -172,7 +185,14 @@ self.onmessage = function (e) {
     if (!p) return;
     delete pending[m.id];
     if (m.ok) p.res(m.value);
-    else { var err = new Error(m.message || 'host error'); err.code = m.code || 'host'; p.rej(err); }
+    else {
+      var message = m.message || 'host error';
+      if (disk && /turn took longer|activity exceeded/i.test(message))
+        message += '. Narrow files(path) to one subtree. Rank directories without withActivity(), then request activity for one exact path. A smaller limit alone may still scan all descendants.';
+      var err = new Error(message);
+      err.code = m.code || 'host';
+      p.rej(err);
+    }
     return;
   }
   if (m.type !== 'eval') return;

@@ -103,7 +103,11 @@
         return next(ir.where(node, 'path', 'under', path));
       };
       cmp.where = function (fn, comparison, value) {
-        if (typeof fn === 'string' && arguments.length === 3) {
+        if (typeof fn === 'string' && (arguments.length === 2 || arguments.length === 3)) {
+          if (arguments.length === 2) {
+            value = comparison;
+            comparison = 'eq';
+          } else if (comparison === '=') comparison = 'eq';
           var filtered = ir.where(node, fn, comparison, clone(value));
           var errors = IR.validate(filtered);
           if (errors.length) throw new Error(errors.join(', '));
@@ -245,7 +249,9 @@
     }
 
     var runtime = {
-      files: function () { return make(ir.files(), null); },
+      files: function (path) {
+        return arguments.length ? runtime.tree(path) : make(ir.files(), null);
+      },
       tree: function (path) {
         guard.want('a path', path, 'tree(path)', 'tree("/home/manuel")', guard.isStr);
         return make(ir.tree(path), null);

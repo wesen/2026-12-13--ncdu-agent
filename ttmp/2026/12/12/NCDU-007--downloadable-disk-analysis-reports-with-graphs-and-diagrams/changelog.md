@@ -19,3 +19,7 @@ Connected editable report requests, live and replayed documents, partial status 
 ## 2026-12-12
 
 Verified Slop confirmation and model-authored synthetic reports on snapshots 14 and 15. Added series validation, zero-based bar scales, a return control and usage instructions.
+
+## 2026-12-12
+
+Complete on private snapshot 15. See commits 78bb9d4, 3843fe5, 4d23e76 and 729bb3c for design, implementation and verification.

@@ -95,6 +95,12 @@ on an explicit format choice
 2. Use adversarial Markdown, SVG-like text, broken figures and long paths. Verify that the document does not run code, fetch external content or call the actor. Check history replay, interrupted turns, an unavailable or declined download and a subsequent retry.
 3. Run the staged workbench tests, existing application tests and browser integration. Test the private deployment with an invented report question. Keep existing transcripts and the disk grant intact.
 
+## Implementation findings
+
+The library returned an empty chart for missing measurements and generated invalid coordinates for a nonnumeric series. Its public parser does not expose the XY chart type. Before calling the existing layout implementation, the worker now checks for numeric series with a common length and one value per category. For nonnegative bars the worker supplies a zero-based range if absent. Explicit ranges must start at zero and cover the supplied values. With 85 and 42 MiB the first tick moved from 40 to 0. These checks protect the visual representation. Only comparison with measured rows can establish whether the agent quoted them accurately.
+
+The [diary](../reference/01-implementation-diary.md) records the live test sizes, failures and changes on snapshots 14 and 15. The [live test](../scripts/01-live-report.py) uses Slop's save dialog, a synthetic fixture and optional model sampling. The staged agent test separately verifies ordered answer selection, history playback and draft handling.
+
 ## Later
 
 - Add a report library only if per-thread history becomes insufficient for discovery.

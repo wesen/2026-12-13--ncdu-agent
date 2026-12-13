@@ -273,7 +273,12 @@ function scanner(sql, alarm, disk, time) {
   }
   function prepare(n) {
     const gen = current();
-    if (!gen) throw new Error('scan a directory first');
+    if (!gen) {
+      const job = latest();
+      if (job && job.state === 'running')
+        throw new Error('The first scan is running. Wait for it to finish before querying files.');
+      throw new Error('scan a directory first');
+    }
     // Bound depth before the generic validator follows the source chain.
     let depth = 0;
     for (let x = n; x; x = x.of) {

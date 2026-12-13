@@ -28,6 +28,18 @@
 
   // where a view renders: static views from views.js, tile:<id> from tile.js
   function renderView(view, el) {
+    var s = N.bridge.state;
+    if (s.disk && !s.gen && (view === 'nav' || view === 'files' || view === 'checks' ||
+        view === 'inspector' || view.indexOf('tile:') === 0)) {
+      var st = s.status;
+      var message = st.state === 'running'
+        ? 'Building the first index. This view will load automatically when the scan finishes.'
+        : !st.available ? 'Disk access is unavailable.'
+        : (st.state === 'failed' ? 'The scan failed. ' : st.state === 'cancelled' ? 'Scan cancelled. ' : '') +
+          'Choose Scan directory to build the first index.';
+      N.clear(el).appendChild(h('div.empty.index-wait', message));
+      return;
+    }
     if (currentEl && currentEl !== el) { /* keep it simple: one body at a time */ }
     currentEl = el; currentView = view;
     if (view.indexOf('tile:') === 0) {
@@ -118,7 +130,11 @@
     var totals = st.totals;
     var label = s.gen ? 'gen ' + s.gen + ' · ' + N.fmt.count(st.files) + ' entries · ' + N.fmt.bytes(st.bytes) : 'No index';
     if (totals) label += ' · ' + N.fmt.bytes(totals.alloc) + ' allocated' + (totals.scanned === 2 ? ' · partial' : '');
-    if (busy) label += ' · ' + st.phase + ' ' + N.fmt.count(st.walked);
+    if (busy) {
+      if (!s.gen) label = 'Building first index';
+      var phase = {walk: 'Scanning', account: 'Accounting for hard links', rollup: 'Calculating directory totals'};
+      label += ' · ' + (phase[st.phase] || st.phase) + ' · ' + N.fmt.count(st.walked) + ' entries visited';
+    }
     if (st.state === 'failed') label += ' · scan failed';
     document.getElementById('status').textContent = label;
     var button = document.getElementById('rescan');
@@ -131,10 +147,15 @@
 
   function refresh() {
     return N.bridge.call('scan.status').then(function (st) {
-      var changed = st.current !== N.bridge.state.gen;
+      var previous = N.bridge.state.status;
+      var changed = st.current !== previous.current || (!st.current &&
+        (st.state !== previous.state || st.available !== previous.available));
       displayStatus(st);
-      if (changed) draw();
-    }).catch(function (e) { N.bridge.toast(e.message, true); });
+      if (changed && state.layout) draw();
+    }).catch(function (e) {
+      N.bridge.toast(e.message, true);
+      if (N.bridge.state.status.state === 'running') poll = setTimeout(refresh, 2500);
+    });
   }
 
   async function boot() {

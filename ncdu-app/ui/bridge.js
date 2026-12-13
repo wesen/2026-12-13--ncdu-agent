@@ -151,7 +151,7 @@
     }).then(function (st) {
       state.status = st;
       state.disk = st.provider === 'hostfs';
-      state.gen = st.current || st.gen || 0;
+      state.gen = state.disk ? st.current : st.current || st.gen || 0;
       state.ready = true;
       return loadTiles();
     }).then(function () { return loadViews(); }).then(function () { return state; });

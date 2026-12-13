@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { MessageChannel } = require('node:worker_threads');
 const data = JSON.parse(fs.readFileSync(0));
+let scanStatus = { ...data.status, state: 'running', phase: 'walk', walked: 123,
+  current: 0, files: 0, totals: null };
 const dir =
   process.argv[2] || 'state/' + fs.readdirSync('state').find((n) => n.startsWith('bundle.'));
 const read = (path) => fs.readFileSync(dir + '/' + path, 'utf8');
@@ -64,7 +66,7 @@ const mods = {
   slop: {
     async call(action, args) {
       actions.push(action);
-      if (action === 'scan.status') return data.status;
+      if (action === 'scan.status') return scanStatus;
       if (action === 'q.list') return [];
       if (action === 'q.runMany') {
         return {results:args.binds.map(({id,ir}) => {
@@ -161,8 +163,8 @@ doc.body.appendChild = function (frame) {
   return frame;
 };
 for (const tag of doc.scripts) w.eval(read(tag.getAttribute('src')));
-async function until(f) {
-  for (let i = 0; i < 100; i++) {
+async function until(f, attempts = 100) {
+  for (let i = 0; i < attempts; i++) {
     if (f()) return;
     await new Promise((r) => setTimeout(r, 10));
   }
@@ -172,11 +174,22 @@ async function until(f) {
   );
 }
 async function test() {
+  await until(() => doc.querySelectorAll('.index-wait').length === 2);
+  assert.match(doc.querySelector('#status').textContent, /Scanning.*123 entries visited/);
+  assert.equal(doc.querySelector('#rescan').textContent, 'Cancel scan');
+  assert(!actions.some((a) => ['q.run', 'q.runMany', 'q.explain'].includes(a)));
+  const composer = doc.querySelector('.composer');
+  composer.value = 'keep this while scanning';
+  scanStatus = data.status;
   await until(
     () =>
       doc.querySelector('.files-table tbody') &&
       doc.querySelector('.nav-table tbody'),
+    500, // Allow two 2.5s status polling intervals.
   );
+  assert.equal(doc.querySelector('.composer').value, 'keep this while scanning');
+  assert(!doc.querySelector('.index-wait'));
+  console.log('First scan waits without queries, then loads both panes automatically');
   assert.match(doc.querySelector('#status').textContent, /partial/);
   assert.match(doc.querySelector('.files-table').textContent, /<img/);
   assert(!doc.querySelector('img'));

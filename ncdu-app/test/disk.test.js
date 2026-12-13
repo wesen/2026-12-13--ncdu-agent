@@ -39,6 +39,16 @@ const file = (name, linkKey = '') => ({
 });
 const page = (...entries) => ({ entries, next: '' });
 
+test('first scan distinguishes an unpublished index from an idle scanner', async () => {
+  const x = fixture(() => page(file('visible')));
+  assert.throws(() => x.index.run(ir.files()), /scan a directory first/);
+  x.index.start(x.ctx);
+  assert.throws(() => x.index.run(ir.files()), /first scan is running/);
+  await x.drain();
+  assert.equal(x.index.run(ir.files()).rows.length, 1);
+  x.db.close();
+});
+
 test('ownership across pages, deep partial and literal prefix', async () => {
   const x = fixture(async (d, c) => {
     if (d === '.')
